@@ -3,64 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a2650">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1a2e" media="(prefers-color-scheme: dark)">
 <title>Pedir en Frigo</title>
 <link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Pedido para alguien que nunca usó un celular: una sola pregunta por pantalla,
-   botones enormes, palabras de todos los días. */
-:root{--bg:#0a2650;--card:#17437c;--line:#2f5e9c;--ink:#fff;--mute:#b8cde6;
-  --mag:#c0307a;--yel:#f3d65a;--entra:#3ecf8e;color-scheme:dark;
-  padding-top:env(safe-area-inset-top,0px)}
+   botones enormes, palabras de todos los días. Mismo sistema de diseño que la app
+   del local: neutro, un solo acento (magenta), oscuro si el celular lo está. */
+:root{
+  --bg:#f4f5f7; --surf:#ffffff; --surf2:#eceef2; --line:#e3e6eb; --line2:#d3d8e0;
+  --ink:#10264a; --mute:#66758c; --faint:#97a3b5;
+  --acc:#c2307a; --acc-ink:#ffffff; --acc-soft:rgba(194,48,122,.08);
+  --wa:#1faa59; --sombra:0 1px 2px rgba(16,38,74,.05);
+  --r1:14px; --r2:20px;
+  color-scheme:light; padding-top:env(safe-area-inset-top,0px)}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0c1a2e; --surf:#13253f; --surf2:#1a2f4d; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
+  --ink:#eef2f8; --mute:#9aabc2; --faint:#62758f; --acc:#e0529a; --acc-soft:rgba(224,82,154,.16);
+  --sombra:none; color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:#0a2650}
+html{background:var(--bg)}
 html,body{overscroll-behavior:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:600 19px/1.45 Poppins,system-ui,sans-serif;touch-action:manipulation}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 19px/1.45 Poppins,system-ui,sans-serif;touch-action:manipulation;-webkit-font-smoothing:antialiased}
 main{max-width:520px;margin:0 auto;
-  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
   padding-block:16px calc(130px + env(safe-area-inset-bottom,0px))}
-.brand{font:400 40px/1 "Kaushan Script",cursive;text-align:center}
-.logo{display:block;height:84px;width:auto;margin:4px auto 16px}
-.sw{display:block;height:6px;width:90px;border-radius:6px;background:var(--mag);margin:2px auto 14px}
-h1{font-size:29px;line-height:1.2;margin:14px 0 4px;text-wrap:balance}
-.ayuda{color:var(--mute);font-size:17px;font-weight:500;margin:0 0 16px}
+.logo{display:block;height:64px;width:auto;margin:4px auto 20px}
+h1{font-size:28px;font-weight:600;line-height:1.2;margin:8px 0 6px;text-wrap:balance}
+.ayuda{color:var(--mute);font-size:17px;font-weight:400;margin:0 0 18px}
+.paso{color:var(--mute);font-size:15px;font-weight:400;margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.tnum{font-variant-numeric:tabular-nums}
 .op{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
-  background:var(--card);border:3px solid var(--line);border-radius:22px;padding:20px 22px;margin-bottom:12px;text-align:left;min-height:94px}
-.op b{font-size:22px}
-.op small{display:block;color:var(--mute);font-size:15px;font-weight:500}
-.op .pre{font-size:22px;color:var(--yel);white-space:nowrap}
-.op.on{border-color:var(--entra);background:#15553c}
-.op.on .tic:after{content:"✓";color:var(--entra);font-size:26px}
+  background:var(--surf);border:0;border-radius:var(--r2);padding:20px 22px;margin-bottom:10px;text-align:left;min-height:88px;
+  box-shadow:inset 0 0 0 2px var(--line),var(--sombra)}
+.op b{font-size:21px;font-weight:600}
+.op small{display:block;color:var(--mute);font-size:15px;font-weight:400}
+.op .pre{font-size:21px;font-weight:600;white-space:nowrap}
+.op.on{background:var(--acc-soft);box-shadow:inset 0 0 0 3px var(--acc)}
+.op.on .tic:after{content:"✓";color:var(--acc);font-size:26px;font-weight:700}
 .op[disabled]{opacity:.35}
-.grande{display:block;width:100%;background:var(--entra);color:#06281c;border:0;border-radius:999px;
-  padding:22px;font-size:22px;font-weight:700;margin-top:6px}
+.grande{display:block;width:100%;background:var(--acc);color:var(--acc-ink);border:0;border-radius:var(--r1);
+  padding:20px;font-size:21px;font-weight:600;margin-top:6px}
 .grande[disabled]{opacity:.35}
-.atras{display:block;width:100%;background:none;border:3px solid var(--line);border-radius:999px;
-  padding:16px;font-size:18px;margin-top:12px;color:var(--mute)}
-input{width:100%;background:var(--card);border:3px solid var(--line);border-radius:18px;
-  padding:18px;font:600 21px Poppins,sans-serif;color:var(--ink)}
-input::placeholder{color:#7d99bd;font-weight:500}
-.pie{position:fixed;left:0;right:0;bottom:0;background:#0c2e5c;border-top:3px solid var(--line);
-  padding:14px max(18px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px))}
+.atras{display:block;width:100%;background:none;border:0;border-radius:var(--r1);
+  padding:16px;font-size:17px;margin-top:8px;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+input{width:100%;background:var(--surf);border:0;border-radius:var(--r1);box-shadow:inset 0 0 0 2px var(--line2);
+  padding:18px;font:500 21px Poppins,sans-serif;color:var(--ink)}
+input:focus{outline:none;box-shadow:inset 0 0 0 3px var(--ink)}
+input::placeholder{color:var(--faint);font-weight:400}
+.pie{position:fixed;left:0;right:0;bottom:0;background:var(--surf);border-top:1px solid var(--line);
+  padding:14px max(20px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px))}
 .pie .in{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:14px}
-.pie small{display:block;color:var(--mute);font-size:14px;font-weight:500}
-.pie b{font-size:26px}
-.listo{text-align:center;padding:24px 0}
-.num{font-size:84px;font-weight:700;color:var(--yel);line-height:1.05;margin:10px 0}
-.res{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:18px;text-align:left;margin:18px 0}
+.pie small{display:block;color:var(--mute);font-size:14px;font-weight:400}
+.pie b{font-size:24px;font-weight:600}
+#pieBtn{width:auto;padding:16px 28px;margin:0}
+.listo{text-align:center;padding:16px 0}
+.num{font-size:80px;font-weight:700;color:var(--acc);line-height:1.05;margin:6px 0 10px;letter-spacing:-.02em}
+.res{background:var(--surf);border-radius:var(--r2);padding:18px 20px;text-align:left;margin:18px 0;box-shadow:var(--sombra)}
 .res div{display:flex;justify-content:space-between;gap:12px;margin:5px 0}
-.aviso{background:var(--yel);color:#0a2650;border-radius:18px;padding:16px;font-size:17px;margin-bottom:14px}
-.paso{color:var(--mute);font-size:15px;font-weight:500;letter-spacing:.04em}
-a.grande.wa{display:block;text-align:center;text-decoration:none;background:#25d366;color:#06281c;margin-top:18px}
+.res .sab{color:var(--mute);font-weight:400}
+.res .total{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.aviso{background:var(--surf);color:var(--ink);border-radius:var(--r1);padding:16px 18px;font-size:17px;margin-bottom:14px;box-shadow:inset 4px 0 0 var(--acc),var(--sombra)}
+.listo .aviso{text-align:left}
+a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(--wa);color:#fff;margin-top:18px}
+.otro{background:none;color:var(--mute);border:0;font-size:17px;text-decoration:underline;text-underline-offset:4px;margin-top:18px;padding:12px}
+.ayuda.sin-margen{margin:0}
+.ayuda.chico{margin-top:8px}
+.espacio{margin-top:18px}
+.bloque-centro{display:block;text-align:center;color:var(--mute)}
 </style>
 </head>
 <body>
 <main id="app"><p class="ayuda">Abriendo…</p></main>
 <div class="pie" id="pie" hidden><div class="in">
   <div><small id="pieTxt">Tu pedido</small><b class="tnum" id="pieTot">$0</b></div>
-  <button class="grande" style="width:auto;padding:16px 28px;margin:0" id="pieBtn" onclick="siguiente()">Seguir</button>
+  <button class="grande" id="pieBtn" onclick="siguiente()">Seguir</button>
 </div></div>
 <script src="config.js"></script>
 <script>
@@ -79,7 +99,7 @@ let datos = { nombre: "", telefono: "", direccion: "" }, numero = null, enviando
 const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder"];
 
 function pintar() {
-  const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Shop · Heladería">`;
+  const a = $("#app"); let h = `<picture><source srcset="logo.png" media="(prefers-color-scheme: dark)"><img class="logo" src="logo-azul.png" alt="Frigo Shop · Heladería"></picture>`;
   let pie = false, txtBtn = "Seguir", puede = false, total = elegido ? elegido.precio : 0;
 
   if (paso === "que") {
@@ -117,9 +137,9 @@ function pintar() {
     h += `<p class="paso">Paso 4 de 4</p><h1>¿Cómo te llamás?</h1>
       <p class="ayuda">Para saber de quién es el pedido.</p>
       <input id="nombre" value="${esc(datos.nombre)}" placeholder="Tu nombre" autocomplete="name" oninput="datos.nombre=this.value;revisar()">
-      <p class="ayuda" style="margin-top:18px">Tu teléfono, por si necesitamos llamarte.</p>
+      <p class="ayuda espacio">Tu teléfono, por si necesitamos llamarte.</p>
       <input id="tel" value="${esc(datos.telefono)}" placeholder="Teléfono" inputmode="tel" autocomplete="tel" oninput="datos.telefono=this.value;revisar()">
-      ${entrega === "lleva" ? `<p class="ayuda" style="margin-top:18px">¿A qué dirección te lo llevamos?</p>
+      ${entrega === "lleva" ? `<p class="ayuda espacio">¿A qué dirección te lo llevamos?</p>
       <input id="dir" value="${esc(datos.direccion)}" placeholder="Calle y número" autocomplete="street-address" oninput="datos.direccion=this.value;revisar()">` : ""}
       <button class="atras" onclick="volver()">Volver atrás</button>`;
     pie = true; txtBtn = enviando ? "Enviando…" : "Hacer el pedido"; puede = listoParaPedir() && !enviando;
@@ -127,17 +147,17 @@ function pintar() {
   } else {
     h += `<div class="listo">
       <div class="aviso">Listo, ${esc(datos.nombre.split(" ")[0] || "")}. Ya lo estamos preparando.</div>
-      <p class="ayuda" style="margin:0">Tu número de pedido es</p>
+      <p class="ayuda sin-margen">Tu número de pedido es</p>
       <div class="num tnum">${numero}</div>
       <p class="ayuda">${entrega === "retira" ? "Decí este número cuando llegues al local." : "Te lo llevamos a " + esc(datos.direccion) + ". Envío sin cargo."}</p>
       ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener">Mandar el pedido por WhatsApp</a>
-      <p class="ayuda" style="margin-top:8px">Se abre WhatsApp con tu pedido ya escrito. Solo tocá <b>Enviar</b>.</p>` : ""}
+      <p class="ayuda chico">Se abre WhatsApp con tu pedido ya escrito. Solo tocá <b>Enviar</b>.</p>` : ""}
       <div class="res">
         <div><span>${esc(elegido.nombre)}</span><b>${$$(elegido.precio)}</b></div>
-        ${sabores.length ? `<div><span style="color:var(--mute)">${esc(sabores.join(", "))}</span><span></span></div>` : ""}
-        <div style="border-top:2px solid var(--line);padding-top:10px;margin-top:10px"><b>Total</b><b>${$$(elegido.precio)}</b></div>
+        ${sabores.length ? `<div><span class="sab">${esc(sabores.join(", "))}</span><span></span></div>` : ""}
+        <div class="total"><b>Total</b><b>${$$(elegido.precio)}</b></div>
       </div>
-      <button class="grande" onclick="otroPedido()">Hacer otro pedido</button>
+      <button class="otro" onclick="otroPedido()">Hacer otro pedido</button>
     </div>`;
   }
 
@@ -239,9 +259,11 @@ function alertaSuave(t) {
       pintar();
     });
   } catch (e) {
-    $("#app").innerHTML = `<img class="logo" src="logo.png" alt="Frigo Shop · Heladería">
+    $("#app").innerHTML = `<picture><source srcset="logo.png" media="(prefers-color-scheme: dark)"><img class="logo" src="logo-azul.png" alt="Frigo Shop · Heladería"></picture>
       <h1>No pudimos abrir el menú</h1>
-      <p class="ayuda">Puede ser tu internet. Probá de nuevo en un rato, o llamanos y te atendemos por teléfono.</p>`;
+      <p class="ayuda">Puede ser tu internet. Probá de nuevo en un rato, o escribinos y te atendemos por WhatsApp.</p>
+      <button class="grande" onclick="location.reload()">Probar de nuevo</button>
+      ${whatsapp() ? `<a class="otro bloque-centro" href="https://wa.me/${whatsapp()}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ""}`;
   }
 })();
 </script>

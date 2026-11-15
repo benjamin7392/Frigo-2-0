@@ -95,6 +95,9 @@ service cloud.firestore {
         && request.resource.data.numero is int
         && request.resource.data.dia is string && request.resource.data.dia.size() == 10
         && request.resource.data.ts is number
+        // la hora del celular del cliente puede estar corrida, pero no más de un día
+        && request.resource.data.ts > request.time.toMillis() - 86400000
+        && request.resource.data.ts < request.time.toMillis() + 86400000
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 60
         && request.resource.data.telefono is string && request.resource.data.telefono.size() <= 30

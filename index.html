@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1a2e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b2350" id="tc">
+<script>
+/* Tema de este celular: "noche" (por defecto), "claro" o "auto". Se aplica antes de pintar. */
+(function () {
+  var elegido = "noche"; try { elegido = localStorage.getItem("frigo-tema") || "noche"; } catch (e) {}
+  var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: light)") : null;
+  window.aplicarTema = function (t) {
+    if (t) { elegido = t; try { localStorage.setItem("frigo-tema", t); } catch (e) {} }
+    var real = elegido === "auto" ? (mq && mq.matches ? "claro" : "noche") : elegido;
+    document.documentElement.setAttribute("data-tema", real);
+    var m = document.getElementById("tc"); if (m) m.setAttribute("content", real === "claro" ? "#edf2fa" : "#0b2350");
+  };
+  window.temaElegido = function () { return elegido; };
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (elegido === "auto") aplicarTema(); });
+  aplicarTema();
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FRIGO">
@@ -18,18 +33,21 @@
 <style>
 /* =====================================================================
    FRIGO · sistema de diseño
-   Neutro y calmo. Un solo acento (magenta) para la acción principal de cada
-   pantalla. Los montos van en color de texto; lo negativo, en rojo apagado.
-   Los únicos otros colores son los puntos del semáforo de stock.
-   Claro por defecto; oscuro si el celular está en modo oscuro.
+   Azul Frigo (el del logo y el menú impreso) con un degradé muy suave.
+   Un solo acento, el magenta del menú, para la acción principal de cada pantalla.
+   Verde/amarillo/rojo solo en los puntos de estado del stock.
+   Temas: "noche" (por defecto), "claro" (celeste tenue) o automático según el celular.
+   El tema se guarda en cada celular (Más › Apariencia).
    ===================================================================== */
 :root{
-  /* color */
-  --bg:#f4f5f7; --surf:#ffffff; --surf2:#eceef2; --line:#e3e6eb; --line2:#d3d8e0;
-  --ink:#10264a; --mute:#5f6e85; --faint:#7c899d;
-  --acc:#c2307a; --acc-ink:#ffffff; --acc-soft:rgba(194,48,122,.09);
-  --neg:var(--ink);
-  --ok:#2e9e67; --warn:#d6a100; --bad:#d64555;
+  /* color: noche azul Frigo */
+  --bg:#0b2350; --bg2:#0e2c63; --surf:#123266; --surf2:#1a3d78; --hoja:#0f2b5d;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.16);
+  --ink:#f3f7fd; --mute:#a7bcda; --faint:#7d97be;
+  --acc:#d23c86; --acc-ink:#ffffff; --acc-soft:rgba(210,60,134,.2);
+  --neg:var(--ink); --ok:#4fd39a; --warn:#f3d65a; --bad:#ff7088;
+  --velo:rgba(3,10,26,.62); --sombra:0 0 #0000; --sombra-menu:0 0 0 1px var(--line2),0 14px 34px rgba(0,0,0,.45);
+  --on-bg:#ffffff; --on-ink:#0b2350;
   /* tipografía */
   --body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
   --disp:"Kaushan Script",cursive;
@@ -37,25 +55,28 @@
   /* espacio (múltiplos de 4) */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
   /* radios: controles, grupos, hojas */
-  --r1:10px; --r2:16px; --r3:24px;
-  --sombra:0 1px 2px rgba(16,38,74,.04);
-  color-scheme:light;
+  --r1:12px; --r2:18px; --r3:26px;
+  color-scheme:dark;
   padding-top:env(safe-area-inset-top,0px);
   /* nombres viejos que usa el código: apuntan a los nuevos */
   --card:var(--surf); --card2:var(--surf2); --mag:var(--acc); --yel:var(--warn); --teal:var(--ink);
   --entra:var(--ink); --sale:var(--neg); --rojo:var(--bad);
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0c1a2e; --surf:#13253f; --surf2:#1a2f4d; --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.14);
-  --ink:#eef2f8; --mute:#8fa1ba; --faint:#5f7290;
-  --acc:#c93d86; --acc-soft:rgba(224,82,154,.16);
-  --neg:var(--ink); --ok:#4cc58a; --warn:#f0c94a; --bad:#ff6b7d;
-  --sombra:0 0 #0000; color-scheme:dark;
-}}
+html[data-tema="claro"]{
+  --bg:#edf2fa; --bg2:#e3ecf8; --surf:#ffffff; --surf2:#e4ecf7; --hoja:#f4f7fc;
+  --line:#dbe3ef; --line2:#c8d4e6;
+  --ink:#0b2a5c; --mute:#52698c; --faint:#6f86a7;
+  --acc:#c0307a; --acc-soft:rgba(192,48,122,.1);
+  --ok:#2e9e67; --warn:#c99a00; --bad:#d64555;
+  --velo:rgba(11,35,80,.4); --sombra:0 1px 2px rgba(11,42,92,.06); --sombra-menu:0 10px 30px rgba(11,42,92,.18);
+  --on-bg:#ffffff; --on-ink:#ffffff;
+  color-scheme:light;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg)}
+body{background:radial-gradient(120% 60% at 50% -10%,var(--bg2),var(--bg) 70%) var(--bg) no-repeat}
 html,body{overscroll-behavior:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-m)/1.5 var(--body);touch-action:manipulation;-webkit-font-smoothing:antialiased}
+body{margin:0;color:var(--ink);min-height:100vh;font:400 var(--t-m)/1.5 var(--body);touch-action:manipulation;-webkit-font-smoothing:antialiased}
 main{max-width:560px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-block:var(--s2) 120px}
 p{margin:0 0 var(--s3)}
 small{font-size:var(--t-xs)}
@@ -76,6 +97,8 @@ h2{font-size:var(--t-s);font-weight:500;color:var(--mute);margin:var(--s6) 0 var
 /* ---------- encabezado ---------- */
 header{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s2) 0 var(--s2)}
 .logo{display:block;height:40px;width:auto}
+.logo-claro,html[data-tema="claro"] .logo-noche{display:none}
+html[data-tema="claro"] .logo-claro{display:block}
 .brand{font:400 34px/1 var(--disp)}
 .sw{display:none}
 .est{text-align:right;font-size:var(--t-xs);color:var(--mute);min-width:0}
@@ -141,7 +164,7 @@ details.menu>div button.peligro{color:var(--ink)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
 .chip{background:var(--surf);border:0;border-radius:999px;padding:8px 14px;font-size:var(--t-s);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
-.chip.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.chip.on{background:var(--ink);color:var(--on-ink);box-shadow:none}
 .chip.ok{background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2)}
 .chip[disabled]{opacity:.35;text-decoration:line-through}
 .chip.sinst{color:var(--bad)}.chip.sinst.on{color:var(--bg)}
@@ -223,10 +246,12 @@ nav button.on:after{content:"";position:absolute;bottom:2px;left:50%;transform:t
 
 /* ---------- hoja inferior ---------- */
 .capa{position:fixed;inset:0;z-index:40;background:rgba(8,18,34,.45);display:flex;align-items:flex-end}
-@media (prefers-color-scheme:dark){.capa{background:rgba(0,0,0,.6)}.hoja{background:var(--surf)!important;box-shadow:0 -1px 0 var(--line2)}
-  .hoja .tecla button,.hoja .tile-btn,.hoja .list,.hoja input{background:var(--surf2)}
-  details.menu>div{background:var(--surf2)!important;box-shadow:0 0 0 1px var(--line2),0 12px 32px rgba(0,0,0,.5)!important}
-  .seg .chip.on,.tabs button.on{background:#2a4166!important}}
+.capa{background:var(--velo)}
+.hoja{background:var(--hoja)!important;box-shadow:0 -1px 0 var(--line2)}
+html:not([data-tema="claro"]) .hoja .tecla button,html:not([data-tema="claro"]) .hoja .tile-btn,
+html:not([data-tema="claro"]) .hoja .list,html:not([data-tema="claro"]) .hoja input{background:var(--surf)}
+details.menu>div{background:var(--surf2)!important;box-shadow:var(--sombra-menu)!important}
+html:not([data-tema="claro"]) .seg .chip.on,html:not([data-tema="claro"]) .tabs button.on{background:#2a4f8f!important;color:var(--ink)!important}
 /* con una hoja abierta, los avisos van arriba para no tapar lo que se está eligiendo */
 .capa:not([hidden])~.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-10px)}
 .capa:not([hidden])~.toast.ver{transform:translate(-50%,0)}
@@ -322,6 +347,22 @@ details.grupo+details.grupo{margin-top:var(--s2)}
 #salida:empty{display:none}
 .bloque{display:block}
 details.mas.compacto{margin-top:var(--s1)}
+/* áreas táctiles de 44px como mínimo */
+.chip{min-height:40px}
+.flecha{width:40px;height:40px}
+details.menu>summary{width:40px;height:40px}
+.x{width:36px;height:36px;position:relative}
+.x:after,.volver:after,.lnk:after,.aviso button:after,.who:after{content:"";position:absolute;inset:-8px}
+.volver,.lnk,.aviso button,.who{position:relative}
+.volver{padding:var(--s3) 0 var(--s1)}
+nav button{min-height:48px}
+.fecha-cal{padding:var(--s3) 0}
+/* al escribir, la barra de abajo se esconde para que el teclado no tape el botón */
+body.escribiendo nav{display:none}
+/* vuelto */
+.vuelto{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s3);font-size:var(--t-s);color:var(--mute)}
+.vuelto .chip{padding:6px 12px}
+.vuelto b{margin-left:auto;color:var(--ink);font-size:var(--t-m)}
 /* ---------- otros ---------- */
 code{background:var(--surf2);border-radius:6px;padding:1px 5px;font-size:var(--t-s)}
 .pant{text-align:center;padding:40px 10px}
@@ -339,7 +380,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <body>
 <main>
   <header>
-    <picture><source srcset="logo.png" media="(prefers-color-scheme: dark)"><img class="logo" src="logo-azul.png" alt="Frigo Shop · Heladería" width="104" height="70"></picture>
+    <img class="logo logo-noche" src="logo.png" alt="Frigo Shop · Heladería" width="104" height="70"><img class="logo logo-claro" src="logo-azul.png" alt="" aria-hidden="true" width="104" height="70">
     <div class="est" id="est"></div>
   </header>
   <div id="avisos"></div>
@@ -348,14 +389,14 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </main>
 
 <nav id="nav" hidden><div class="in">
-  <button data-v="hoy" onclick="ir('hoy')">Hoy</button>
-  <button data-v="pedidos" onclick="ir('pedidos')">Pedidos<span class="pin" id="pinP" hidden></span></button>
+  <button data-v="hoy" onclick="irHoy('hoy')">Hoy</button>
+  <button data-v="pedidos" onclick="irHoy('pedidos')">Pedidos<span class="pin" id="pinP" hidden></span></button>
   <button class="fab" onclick="abrirHoja('venta')" aria-label="Anotar una venta">+<small>Vender</small></button>
-  <button data-v="faltan" onclick="ir('faltan')">Stock<span class="pin punto" id="pinF" hidden aria-label="Hay sabores con poco stock"></span></button>
-  <button data-v="mas" onclick="ir('mas')">Más</button>
+  <button data-v="faltan" onclick="irHoy('faltan')">Stock<span class="pin punto" id="pinF" hidden aria-label="Hay sabores con poco stock"></span></button>
+  <button data-v="mas" onclick="irHoy('mas')">Más</button>
 </div></nav>
 
-<div class="capa" id="capa" hidden onclick="if(event.target===this)cerrarHoja()"><div class="hoja" id="hoja"></div></div>
+<div class="capa" id="capa" hidden onclick="if(event.target===this)cerrarHoja()"><div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-label="Anotar"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
@@ -365,7 +406,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.0";
+const VERSION = "4.2";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -382,11 +423,20 @@ const lindo = dia => { const [a,m,d] = dia.split("-").map(Number); const x = new
 const hora = ts => new Date(ts).toLocaleTimeString("es-AR", { hour:"2-digit", minute:"2-digit", hour12:false });
 
 /* ---------- plata ---------- */
-const cent = pesos => Math.round((parseFloat(String(pesos).replace(",", ".")) || 0) * 100);
+// Montos escritos a la argentina: "15.500" = quince mil quinientos · "15,50" = quince con cincuenta · "1.234,5".
+function aNumero(v) {
+  let t = String(v == null ? "" : v).trim().replace(/[$\s]/g, "");
+  if (!t) return NaN;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  const n = parseFloat(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+const cent = pesos => Math.round((aNumero(pesos) || 0) * 100);
 const pesos = c => (c || 0) / 100;
 const $$ = c => { const v = Math.round(pesos(c)); return (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("es-AR"); };
 const signo = c => (c < 0 ? "−$" : "+$") + Math.abs(Math.round(pesos(c))).toLocaleString("es-AR");
-const num = v => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+const num = aNumero;
 const suma = (a, k) => a.reduce((t, x) => t + (+x[k] || 0), 0);
 
 /* ============================================================
@@ -591,7 +641,7 @@ let vista = "hoy", dia = HOY(), linea = "Helados", diaElegido = false;   // diaE
 let ticket = [], pago = "Efectivo", eligiendo = null, elegidos = [];
 let precioPara = null, gastoCaja = true, guardandoGasto = false, cerrandoDia = false;
 const entregando = new Set();
-let hojaTab = "venta", teclado = "", gastoRubro = "Mercadería", gastoTxt = "";
+let hojaTab = "venta", teclado = "", gastoRubro = "Insumos", gastoTxt = "";
 let cobrando = false, ultimaVenta = null, temporizador = null;
 let soloLectura = false, quien = "equipo", yo = null, relojVivo = null;
 let rol = "dueño", conGps = false, vigia = null, viajeEnCurso = null, ultimoGuardado = 0;
@@ -733,7 +783,21 @@ async function volviDelViaje() {
 
 /* ---------- control de horarios ---------- */
 const enNube = () => D && D.modo === "cloud";
-const miFichaje = () => FI.find(f => f.persona === quien && !f.salida);
+// Un fichaje abierto de hace más de 16 horas es una salida que alguien se olvidó de marcar:
+// no cuenta como turno actual (si no, las ventas de hoy se colgarían de ayer).
+const MAX_TURNO = 16 * 3600000;
+const miFichaje = () => FI.find(f => f.persona === quien && !f.salida && Date.now() - f.entrada < MAX_TURNO);
+const fichajeOlvidado = () => FI.find(f => f.persona === quien && !f.salida && Date.now() - f.entrada >= MAX_TURNO);
+function cerrarOlvidado(id) {
+  const f = FI.find(x => x.id === id); if (!f) return;
+  const r = prompt("¿A qué hora te fuiste el " + lindo(f.dia) + "? (ej. 23:30)", "");
+  if (r === null) return;
+  const m = /^(\d{1,2})[:.]?(\d{2})?$/.exec(r.trim());
+  if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { notificar("Escribí la hora así: 23:30"); return; }
+  const d = new Date(f.entrada); d.setHours(+m[1], +(m[2] || 0), 0, 0);
+  if (d.getTime() < f.entrada) d.setDate(d.getDate() + 1);
+  cerrarFichaje(id, Math.min(d.getTime(), Date.now()));
+}
 const adentro = () => FI.filter(f => !f.salida).sort((a, b) => a.entrada - b.entrada);
 const trabajado = f => (f.salida || Date.now()) - f.entrada;
 const reloj = ms => {
@@ -825,9 +889,9 @@ function vHoy() {
   return `<div class="tit-accion"><h2>${hoyEs ? "Hoy" : lindo(dia)}</h2>
     <div class="flechas"><button class="flecha" onclick="moverDia(-1)" aria-label="Día anterior">‹</button>
       <button class="flecha" onclick="moverDia(1)" ${hoyEs ? "disabled" : ""} aria-label="Día siguiente">›</button></div></div>
-  ${nvs && puedeVender() ? `<div class="urgente pend" role="button" onclick="ir('pedidos')">
+  ${nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
       ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : ""}
-  ${cr.length ? `<div class="urgente" role="button" onclick="ir('faltan')">Poco o sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
+  ${cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Poco o sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
   ${tarjetaFichaje()}${tarjetaViaje()}
 
   ${!esDueno() ? `<div class="hero">
@@ -856,7 +920,8 @@ function vHoy() {
         <li><span>Gastos</span><b class="tnum">−${$$(r.gastos)}</b></li>
         <li class="tot"><b>Ganancia</b><b class="tnum">${$$(r.ganancia)}</b></li>
       </ul>
-      ${r.retiros ? `<p class="hint">Retiraste ${$$(r.retiros)} de la caja (no cuenta como gasto).</p>` : ""}` : ""}
+      ${r.retiros ? `<p class="hint">Retiraste ${$$(r.retiros)} de la caja (no cuenta como gasto).</p>` : ""}
+      ${r.v.some(v => (v.items || []).some(i => i.p && !i.c)) ? `<p class="hint">Algunos productos vendidos no tienen costo cargado (cuentan como $0): la ganancia real es menor. Cargalos en Más › Precios › Costo.</p>` : ""}` : ""}
       ${pagos.length ? `<h2>Cómo pagaron</h2><ul class="list">${pagos.map(([p, t]) => `
         <li><span>${p}</span><b class="tnum">${$$(t)}</b></li>`).join("")}</ul>` : ""}
       <h2>Ventas por hora</h2>
@@ -875,6 +940,10 @@ function vHoy() {
 
 function tarjetaFichaje() {
   if (!enNube()) return "";
+  const viejo = fichajeOlvidado();
+  if (viejo) return `<div class="card fila-accion ficha">
+      <div><b>Quedó abierta tu salida del ${lindo(viejo.dia)}</b><small>Marcá a qué hora te fuiste para que las horas salgan bien.</small></div>
+      <button class="chip" onclick="cerrarOlvidado('${viejo.id}')">Marcar</button></div>`;
   const f = miFichaje();
   if (!f) return `<div class="card ficha">
       <b>Hola ${esc(quien)}</b>
@@ -889,7 +958,7 @@ function tarjetaFichaje() {
 function meVoy() {
   const f = miFichaje(); if (!f) return;
   if (puedeVender() && ventasDelTurno(f).length && !cierreTurnoDe(f.id)) {
-    ir("cerrar"); notificar("Antes de irte, contá la caja y cerrá tu turno.");
+    irHoy("cerrar"); notificar("Antes de irte, contá la caja y cerrá tu turno.");
   } else salir();
 }
 
@@ -932,10 +1001,11 @@ function vJornada() {
 }
 
 const ESTADOS = { nuevo: "Entró recién", haciendo: "Lo están preparando", listo: "Listo para entregar" };
-// Solo los de hoy y ayer: un pedido abandonado hace días no debe quedar colgado para siempre.
-const pendientes = () => PD.filter(p => p.estado !== "entregado" && p.estado !== "cancelado" && p.dia >= correrDia(HOY(), -1))
+// Solo los de los últimos días: uno abandonado hace mucho no queda colgado para siempre
+// (con margen por si el reloj del celular del cliente estaba corrido).
+const pendientes = () => PD.filter(p => p.estado !== "entregado" && p.estado !== "cancelado" && p.dia >= correrDia(HOY(), -2))
   .sort((a, b) => a.ts - b.ts);
-const nuevos = () => PD.filter(p => p.estado === "nuevo").length;
+const nuevos = () => pendientes().filter(p => p.estado === "nuevo").length;
 // Timbre de pedido nuevo: suena y vibra solo por los que llegan con la app abierta (no por los que ya estaban).
 let pedidosVistos = null, sonido = null;
 function timbre() {
@@ -1142,7 +1212,7 @@ function vMov() {
         <li><span class="h tnum">${hora(v.ts)}</span>
           <div class="q">${(v.items || []).map(lineaVenta).join("<br>") || "Venta"}${v.pedido ? ` <span class="sab">· pedido ${esc(v.pedido)}</span>` : ""}</div>
           <div class="r"><b class="tnum">${$$(v.total)}</b><small>${esc(v.pago || "")}</small></div>
-          ${esDueno() ? menu([["Anular venta", `seguro('¿Anular esta venta? No se puede deshacer.',()=>anular('v','${v.id}'))`, true]]) : ""}</li>`).join("")}</ul>`
+          ${esDueno() || (v.por === quien && Date.now() - v.ts < 600000) ? menu([["Anular venta", `seguro('¿Anular esta venta? No se puede deshacer.',()=>anular('v','${v.id}'))`, true]]) : ""}</li>`).join("")}</ul>`
         : `<p class="hint">Tocá para ver cada venta.</p>`}
     </div>`;
   }).join("") : `<p class="vacio">No hubo ventas este día.</p>`}
@@ -1263,7 +1333,7 @@ function vFaltan() {
   }).join("")}</ul>` : `<p class="vacio">Ninguno en esta lista.</p>`}
   <details class="mas"${insumos.length ? " open" : ""}><summary>Otras cosas que faltan${insumos.length ? ` <b>${insumos.length}</b>` : ""}</summary>
     <div class="cuerpo">
-      <div class="campo-boton"><input id="ins" placeholder="Ej. cucuruchos, servilletas"><button class="chip" onclick="agregarInsumo()">Anotar</button></div>
+      <div class="campo-boton"><input id="ins" aria-label="Otra cosa que falta" placeholder="Ej. cucuruchos, servilletas"><button class="chip" onclick="agregarInsumo()">Anotar</button></div>
       ${insumos.length ? `<ul class="list">${insumos.map(x => `
         <li><span>${esc(x.nombre)}</span><button class="lnk" onclick="D.borrar('${x.col}','${x.id}')">Ya lo compré</button></li>`).join("")}</ul>`
         : `<p class="vacio">Nada pendiente.</p>`}
@@ -1287,10 +1357,14 @@ function vMas() {
   ${esDueno() ? `<details class="mas"><summary>Ajustes de caja</summary>
   <div class="cuerpo">
     <label class="f" for="fondo">Fondo fijo de caja</label>
-    <input id="fondo" type="number" inputmode="decimal" step="any" value="${pesos(ajuste("fondo", 0))}"
+    <input id="fondo" type="text" inputmode="decimal" autocomplete="off" value="${pesos(ajuste("fondo", 0))}"
       onchange="setAjuste('fondo',cent(this.value));notificar('Guardado')">
     <p class="hint">Lo que queda siempre en la caja para dar vuelto. Se suma al efectivo que la app espera al cerrar.</p>
   </div></details>` : ""}
+  <h2>Apariencia</h2>
+  <div class="seg">${[["noche", "Azul noche"], ["claro", "Azul claro"], ["auto", "Automático"]].map(([t, n]) =>
+    `<button class="chip${temaElegido() === t ? " on" : ""}" onclick="aplicarTema('${t}');pintar()">${n}</button>`).join("")}</div>
+  <p class="hint">Se guarda en este celular. Automático sigue el modo del teléfono.</p>
   <details class="mas"><summary>Sobre esta app</summary>
   <div class="cuerpo">
     <p class="hint">Modo ${D.modo === "local" ? "local: los datos viven solo en este celular" : D.modo === "cloud" ? "nube propia: se comparte entre celulares" : "nube de Claude: se comparte entre celulares"}.
@@ -1388,7 +1462,7 @@ function bloqueTurno() {
         </ul>
         <p class="hint">Es todo el efectivo del día hasta ahora, no solo el tuyo. La plata queda en la caja para el que sigue.</p>
         <label class="f" for="contadoT">¿Cuánto hay en la caja?</label>
-        <input id="contadoT" type="number" inputmode="decimal" step="any" placeholder="Contá los billetes y escribilo" oninput="pintarDifT()">
+        <input id="contadoT" type="text" inputmode="decimal" autocomplete="off" placeholder="Contá los billetes y escribilo" oninput="pintarDifT()">
         <div id="difT" class="hint"></div>
         <button class="btn" onclick="cerrarTurno()">Cerrar mi turno y salir</button>
         <button class="lnk centro" onclick="salir()">Me voy sin contar la caja</button>`;
@@ -1443,10 +1517,19 @@ function vCerrar() {
       <li><span>Efectivo contado a mano</span><b class="tnum">${$$(ci.contado)}</b></li>
     </ul>
     ${ci.nota ? `<p class="hint">Nota: ${esc(ci.nota)}</p>` : ""}
+    ${(() => { const desp = r.v.filter(v => v.ts > ci.ts);
+      return desp.length ? `<p class="aviso"><span>Después del cierre se cargaron ${desp.length} venta${desp.length > 1 ? "s" : ""} por ${$$(suma(desp, "total"))}
+        (${$$(suma(desp.filter(v => v.pago === "Efectivo"), "total"))} en efectivo). No están en este cierre.</span></p>` : ""; })()}
     ${esDueno() ? `<button class="lnk centro" onclick="seguro('¿Reabrir el día? Vas a tener que volver a contar la caja.',()=>D.borrar('cierres','${ci.id}'))">Reabrir el día</button>` : ""}`;
 
+  // Un día que ya pasó lo cierra solo el dueño (para no dejar cierres viejos hechos sin querer).
+  if (dia < HOY() && !esDueno()) return `<h2>Cerrar caja</h2><p class="vacio">Este día ya pasó y no tiene cierre. Avisale al dueño.</p>
+    <button class="btn ghost" onclick="irHoy('cerrar')">Ir a hoy</button>`;
+  const otrosAdentro = adentro().filter(f => f.persona !== quien && Date.now() - f.entrada < MAX_TURNO);
   return `<h2>Cerrar caja</h2>` + bloqueTurno() + `<h2>Cierre general del ${dia === HOY() ? "día" : lindo(dia)}</h2>
   <p class="hint">Al final de la noche, el último cuenta la caja para cerrar el día completo.</p>
+  ${otrosAdentro.length ? `<p class="aviso"><span>${esc(listar(otrosAdentro.map(f => f.persona)))} todavía no marcó la salida.</span></p>` : ""}
+  ${D.pendientes ? `<p class="aviso"><span>Este celular tiene ${D.pendientes} movimiento${D.pendientes > 1 ? "s" : ""} sin subir a la nube. Esperá a tener señal antes de cerrar.</span></p>` : ""}
   <ul class="list">
     <li><span>Fondo fijo de caja</span><b class="tnum">${$$(ajuste("fondo", 0))}</b></li>
     <li><span>Ventas en efectivo</span><b class="tnum pos">${$$(suma(r.v.filter(x => x.pago === "Efectivo"), "total"))}</b></li>
@@ -1454,7 +1537,7 @@ function vCerrar() {
     <li class="tot"><b>Debería haber</b><b class="tnum grande-n">${$$(esperado)}</b></li>
   </ul>
   <label class="f" for="contado">¿Cuánto contaste de verdad?</label>
-  <input id="contado" type="number" inputmode="decimal" step="any" placeholder="Contá los billetes y escribilo" oninput="pintarDif()">
+  <input id="contado" type="text" inputmode="decimal" autocomplete="off" placeholder="Contá los billetes y escribilo" oninput="pintarDif()">
   <div id="dif" class="hint"></div>
   <label class="f" for="nota">Nota (opcional)</label>
   <input id="nota" placeholder="Ej. faltó vuelto de la mañana">
@@ -1470,9 +1553,9 @@ function vProd() {
   const sinPrecio = P.filter(p => !p.precio).length, costo = modoPrecios === "costo";
   const lineas = LINEAS.filter(l => P.some(p => p.linea === l));
   const campo = p => costo
-    ? `<span class="precio-campo">$<input class="mini tnum" type="number" inputmode="decimal" step="any" value="${p.costo ? pesos(p.costo) : ""}" placeholder="${costoDe(p) ? Math.round(pesos(costoDe(p))) : "—"}" aria-label="Costo de ${esc(p.nombre)}" onchange="editarProd('${p.id}','costo',this.value)"></span>
+    ? `<span class="precio-campo">$<input class="mini tnum" type="text" inputmode="decimal" autocomplete="off" value="${p.costo ? pesos(p.costo) : ""}" placeholder="${costoDe(p) ? Math.round(pesos(costoDe(p))) : "—"}" aria-label="Costo de ${esc(p.nombre)}" onchange="editarProd('${p.id}','costo',this.value)"></span>
        ${!p.costo && costoDe(p) ? `<small class="auto">del balde</small>` : ""}`
-    : `<span class="precio-campo">$<input class="mini tnum${p.precio ? "" : " falta"}" type="number" inputmode="decimal" step="any" value="${p.precio ? pesos(p.precio) : ""}" placeholder="0" aria-label="Precio de ${esc(p.nombre)}" onchange="editarProd('${p.id}','precio',this.value)"></span>`;
+    : `<span class="precio-campo">$<input class="mini tnum${p.precio ? "" : " falta"}" type="text" inputmode="decimal" autocomplete="off" value="${p.precio ? pesos(p.precio) : ""}" placeholder="0" aria-label="Precio de ${esc(p.nombre)}" onchange="editarProd('${p.id}','precio',this.value)"></span>`;
   return `<h2>Precios</h2>
   ${esDueno() ? `<div class="seg">
       <button class="chip${costo ? "" : " on"}" onclick="modoPrecios='precio';pintar()">Precio de venta</button>
@@ -1491,20 +1574,20 @@ function vProd() {
   ${esDueno() ? `<details class="mas"><summary>El balde de 10 litros</summary>
     <div class="cuerpo"><p class="hint">Con esto la app calcula cuánto baja cada sabor y cuánto te cuesta cada pote
       (hoy: 1 kg = ${$$(Math.round(costoBalde() / litrosPorBalde()))}).</p>
-      <label class="et">Precio del balde $<input class="tnum" type="number" inputmode="decimal" step="any" value="${pesos(costoBalde())}" onchange="+this.value>0&&setAjuste('costoBalde',cent(this.value))"></label>
+      <label class="et">Precio del balde $<input class="tnum" type="text" inputmode="decimal" autocomplete="off" value="${pesos(costoBalde())}" onchange="cent(this.value)>0&&setAjuste('costoBalde',cent(this.value))"></label>
       <div class="grid2 espacio-s">
-        <label class="et">Bochas por balde<input class="tnum" type="number" inputmode="numeric" value="${bochasPorBalde()}" onchange="+this.value>0&&setAjuste('bochasBalde',+this.value)"></label>
-        <label class="et">Potes de 1 kg por balde<input class="tnum" type="number" inputmode="decimal" step="any" value="${litrosPorBalde()}" onchange="+this.value>0&&setAjuste('litrosBalde',+this.value)"></label>
+        <label class="et">Bochas por balde<input class="tnum" type="number" inputmode="numeric" value="${bochasPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('bochasBalde',aNumero(this.value))"></label>
+        <label class="et">Potes de 1 kg por balde<input class="tnum" type="text" inputmode="decimal" autocomplete="off" value="${litrosPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('litrosBalde',aNumero(this.value))"></label>
       </div></div></details>
   <details class="mas"><summary>Agregar un producto</summary><div class="cuerpo">
-    <input id="pn" placeholder="Nombre (ej. Cucurucho especial)">
+    <input id="pn" aria-label="Nombre del producto" placeholder="Nombre (ej. Cucurucho especial)">
     <div class="grid2 espacio-s">
-      <input id="pp" type="number" inputmode="decimal" step="any" placeholder="Precio">
-      <input id="pc" type="number" inputmode="decimal" step="any" placeholder="Costo">
+      <input id="pp" aria-label="Precio" type="text" inputmode="decimal" autocomplete="off" placeholder="Precio">
+      <input id="pc" aria-label="Costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo">
     </div>
     <div class="grid2 espacio-s">
-      <select id="pl">${LINEAS.slice(0, 8).map(l => `<option>${l}</option>`).join("")}</select>
-      <input id="px" type="number" min="0" max="6" placeholder="Sabores a elegir">
+      <select id="pl" aria-label="Línea">${LINEAS.slice(0, 8).map(l => `<option>${l}</option>`).join("")}</select>
+      <input id="px" aria-label="Gustos a elegir" type="number" min="0" max="6" placeholder="Sabores a elegir">
     </div>
     <label class="et espacio-s">¿Cuánto helado de los baldes lleva?
       <select id="pk"><option value="">Nada (envasado, bebida, etc.)</option>
@@ -1523,7 +1606,7 @@ function vDatos() {
   <div id="salida" class="hint espacio"></div>
   <details class="mas"><summary>Restaurar una copia</summary><div class="cuerpo">
     <p class="hint">Pegá acá el contenido de una copia de seguridad. Se suma a lo que ya tenés, sin borrar nada.</p>
-    <textarea id="imp" rows="4" placeholder="Pegá acá la copia"></textarea>
+    <textarea id="imp" aria-label="Copia de seguridad" rows="4" placeholder="Pegá acá la copia"></textarea>
     <button class="btn ghost" onclick="importar()">Restaurar</button>
   </div></details>`;
 }
@@ -1560,11 +1643,11 @@ function hojaVenta() {
     const ag = agotados();
     return `<button class="volver" onclick="eligiendo=null;elegidos=[];pintarHoja()">‹ Volver</button>
       <h3 class="tit">${esc(eligiendo.nombre)}</h3>
-      <p class="hint">Elegí hasta ${eligiendo.mx} sabor${eligiendo.mx > 1 ? "es" : ""}.${ag.length ? " Los marcados en rojo figuran sin stock." : ""}</p>
-      <div class="row">${MENU.map((s, i) => `
+      <p class="hint">Elegí hasta ${eligiendo.mx} gusto${eligiendo.mx > 1 ? "s" : ""}. Primero van los más pedidos.</p>
+      <div class="row">${ordenGustos().map(([s, i]) => `
         <button class="chip${elegidos.includes(s) ? " on" : ""}${ag.includes(s) ? " sinst" : ""}" onclick="tocarSabor(${i})">${esc(s)}${ag.includes(s) ? " · sin stock" : ""}</button>`).join("")}</div>
       <div class="pie-hoja"><button class="btn" onclick="sumarAlTicket()" ${elegidos.length ? "" : "disabled"}>
-        ${elegidos.length ? `Agregar (${elegidos.length})` : "Elegí al menos un sabor"}</button></div>`;
+        ${elegidos.length ? `Agregar (${elegidos.length})` : "Elegí al menos un gusto"}</button></div>`;
   }
 
   const lineas = LINEAS.filter(l => P.some(p => p.linea === l));
@@ -1584,11 +1667,25 @@ function hojaVenta() {
       <div class="pie-hoja">
         <div class="seg">${PAGOS.map(p => `
           <button class="chip${p === pago ? " on" : ""}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
+        ${pago === "Efectivo" ? vuelto(total) : ""}
         <button class="btn" onclick="cobrar()" ${cobrando ? "disabled" : ""}>Cobrar ${$$(total)}</button>
       </div>`
       : `<p class="hint">Tocá un producto para armar el ticket.</p>`}`;
 }
 
+// Ayuda para el vuelto: con qué billete paga y cuánto hay que devolver. No se guarda nada.
+let pagaCon = 0;
+function vuelto(total) {
+  const billetes = [1000, 2000, 5000, 10000, 20000].map(b => b * 100).filter(b => b > total).slice(0, 3);
+  return `<div class="vuelto"><span>Paga con</span>
+    ${billetes.map(b => `<button class="chip${pagaCon === b ? " on" : ""}" onclick="pagaCon=${pagaCon === b ? 0 : b};pintarHoja()">${$$(b)}</button>`).join("")}
+    <button class="chip${pagaCon && !billetes.includes(pagaCon) ? " on" : ""}" onclick="otroBillete()">Otro</button>
+    ${pagaCon >= total ? `<b class="tnum">Vuelto ${$$(pagaCon - total)}</b>` : ""}</div>`;
+}
+function otroBillete() {
+  const r = prompt("¿Con cuánto paga?", ""); if (r === null) return;
+  pagaCon = cent(r) || 0; pintarHoja();
+}
 function hojaGasto() {
   const t = cent(teclado || "0");
   return `
@@ -1625,11 +1722,21 @@ function tocarProducto(id) {
   if (!p.mx) { ticket.push({ n: p.nombre, p: p.precio, c: costoDe(p), bal: baldesDe(p), s: [] }); pintarHoja(); return; }
   eligiendo = p; elegidos = []; pintarHoja();
 }
+// Orden de los gustos al vender: los 8 más pedidos de los últimos días primero, después el resto
+// en el orden del menú, y los que figuran sin stock al final.
+function ordenGustos() {
+  const n = {}, ag = agotados();
+  V.forEach(v => (v.items || []).forEach(it => (it.s || []).forEach(g => n[g] = (n[g] || 0) + 1)));
+  const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
+  const rango = s => ag.includes(s) ? 2e3 : top.includes(s) ? top.indexOf(s) : 100 + MENU.indexOf(s);
+  return MENU.map((s, i) => [s, i]).sort((a, b) => rango(a[0]) - rango(b[0]));
+}
 function tocarSabor(i) {
   const s = MENU[i], k = elegidos.indexOf(s);
   if (k < 0 && agotados().includes(s)) notificar(s + " figura sin stock. Si hay, avisale al dueño para que lo corrija.");
   if (k >= 0) elegidos.splice(k, 1);
-  else { if (elegidos.length >= eligiendo.mx) elegidos.shift(); elegidos.push(s); }
+  else if (elegidos.length >= eligiendo.mx) { notificar("Ya elegiste " + eligiendo.mx + ". Tocá uno para sacarlo."); return; }
+  else elegidos.push(s);
   pintarHoja();
 }
 function sumarAlTicket() {
@@ -1681,7 +1788,7 @@ async function cobrar() {
     await D.guardar("ventas", id, venta);
     for (const i of Object.keys(bajas)) await reponer(+i, -bajas[i], true);
     ultimaVenta = { id, bajas };
-    ticket = []; pago = "Efectivo"; cerrarHoja(); pintar();
+    ticket = []; pago = "Efectivo"; pagaCon = 0; cerrarHoja(); pintar();
     notificar("Venta de " + $$(venta.total) + " registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
   cobrando = false;
@@ -1703,14 +1810,33 @@ async function registrarGasto() {
   const caja = gastoRubro === "Retiro" ? true : gastoCaja;
   try {
     await D.guardar("gastos", D.nuevoId(), { dia: HOY(), ts: Date.now(), por: quien, concepto: gastoTxt.trim(), rubro: gastoRubro, monto, caja });
-    teclado = ""; gastoTxt = ""; gastoCaja = true; cerrarHoja(); pintar();
+    teclado = ""; gastoTxt = ""; gastoCaja = true; gastoRubro = "Insumos"; cerrarHoja(); pintar();
     notificar((gastoRubro === "Retiro" ? "Retiro de " : "Gasto de ") + $$(monto) + " registrado");
   } catch (e) { fallo(e); }
   guardandoGasto = false;
 }
+// Lo que descontó una venta de cada sabor (para devolverlo si se anula).
+function bajasDe(v) {
+  const b = {};
+  (v.items || []).forEach(it => {
+    const tot = baldesItem(it), sab = it.s || [];
+    if (!tot || !sab.length) return;
+    sab.forEach(n => { const k = MENU.indexOf(n); if (k >= 0) b[k] = (b[k] || 0) + tot / sab.length; });
+  });
+  return b;
+}
 async function anular(t, id) {
-  try { await D.borrar(t === "v" ? "ventas" : "gastos", id); notificar("Movimiento anulado"); }
-  catch (e) { fallo(e); }
+  const v = t === "v" ? V.find(x => x.id === id) : null;
+  try {
+    await D.borrar(t === "v" ? "ventas" : "gastos", id);
+    if (v) {
+      const b = bajasDe(v);
+      for (const i of Object.keys(b)) await reponer(+i, b[i], true);
+      if (id.startsWith("ped_")) await D.guardar("pedidos", id.slice(4), { estado: "listo" });
+      const ci = cierreDe(v.dia);
+      notificar("Venta anulada" + (Object.keys(b).length ? " y stock devuelto" : "") + (ci ? ". Ese día ya estaba cerrado: revisá el cierre." : ""));
+    } else notificar("Gasto anulado");
+  } catch (e) { fallo(e); }
 }
 async function reponer(i, n, callado) {
   // Si a un sabor nunca se le cargó stock, no hay nada que descontar.
@@ -1890,7 +2016,7 @@ function pintar() {
       ? `<b class="pt">En este celular</b>`
       : `<b class="${D.enVivo ? "pt" : "pa"}">${D.enVivo ? "En vivo" : "Sin conexión"}</b>`)
     + (D.pendientes ? `<span class="pa">${D.pendientes} sin subir</span>` : "")
-    + (enNube() && yo ? `<button class="who" onclick="salirDeLaCuenta()">${esc(quien)} · salir</button>` : "");
+    + (enNube() && yo ? `<button class="who" onclick="salirDeLaCuenta()">${esc(quien)} · cerrar sesión</button>` : "");
 
   const cr = criticos();
   $("#pinF").hidden = !cr.length;
@@ -1906,7 +2032,10 @@ function pintar() {
   const atras = PADRE[vista];
   $("#app").innerHTML = (atras ? `<button class="volver" onclick="ir('${atras}')">‹ ${atras === "faltan" ? "Stock" : "Más"}</button>` : "") + (VISTAS[vista] || vHoy)();
   $("#pie").textContent = "FRIGO " + VERSION + " · control interno, no reemplaza a tu contador";
-  document.querySelectorAll("nav button[data-v]").forEach(b => b.classList.toggle("on", b.dataset.v === (PADRE[vista] || vista)));
+  document.querySelectorAll("nav button[data-v]").forEach(b => {
+    const on = b.dataset.v === (PADRE[vista] || vista);
+    b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
 }
 function ir(v) {
   // Cambiar de pantalla suelta el campo que tenía el cursor (en iPhone el toque no lo suelta solo).
@@ -1916,9 +2045,18 @@ function ir(v) {
   if (v === "rep") cargarHistoria(correrDia(HOY(), -2 * (+ajuste("rango", 7))));   // el período y el anterior, para comparar
   else if (dia < correrDia(HOY(), -VIVO)) cargarHistoria(dia);
 }
+// Las pestañas de abajo y "Me voy" siempre llevan al día de hoy.
+// Mientras se escribe, la barra de abajo se esconde (el teclado la empujaría sobre los botones).
+// Vuelve un momento después de soltar el campo, para no tapar el botón que se está tocando.
+let tEscribir = null;
+document.addEventListener("focusin", e => { if (e.target.matches && e.target.matches("main input, main textarea")) { clearTimeout(tEscribir); document.body.classList.add("escribiendo"); } });
+document.addEventListener("focusout", () => { clearTimeout(tEscribir); tEscribir = setTimeout(() => document.body.classList.remove("escribiendo"), 400); });
+// Escape cierra la hoja o el menú abierto.
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#capa").hidden) cerrarHoja(); document.querySelectorAll("details.menu[open]").forEach(d => d.open = false); } });
+function irHoy(v) { dia = HOY(); diaElegido = false; ir(v); }
 function moverDia(n) { const d = correrDia(dia, n); if (d <= HOY()) { elegirDia(d); } }
 function elegirDia(d) { dia = d || HOY(); diaElegido = dia !== HOY(); if (dia < correrDia(HOY(), -VIVO)) cargarHistoria(dia); pintar(); }
-function abrirHoja(t) { hojaTab = t; eligiendo = null; elegidos = []; precioPara = null; teclado = ""; pintarHoja(); }
+function abrirHoja(t) { pagaCon = 0; hojaTab = t; eligiendo = null; elegidos = []; precioPara = null; teclado = ""; pintarHoja(); }
 function cerrarHoja() { hojaTab = null; eligiendo = null; elegidos = []; precioPara = null; $("#capa").hidden = true; }
 
 let tToast = null;

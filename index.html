@@ -322,6 +322,9 @@ h3.tit{font-size:var(--t-l);font-weight:600;margin:var(--s1) 0 var(--s1)}
 .cobro .chip{border-radius:var(--r1);padding:11px 8px;font-weight:500;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2)}
 .cobro .chip:first-of-type{background:var(--acc);color:var(--acc-ink);box-shadow:none}
 .con-punto{display:flex;gap:10px;align-items:center}
+a.chip{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.cobro .chip.ancho{grid-column:1/-1}
+.pedido>.btn{margin-top:var(--s3)}
 /* stock, compras, más */
 .tit-accion{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);margin:var(--s3) 0 var(--s4)}
 #app>.tit-accion h2,#app>.volver+.tit-accion h2{margin:0;font-size:var(--t-l);font-weight:600;color:var(--ink)}
@@ -406,7 +409,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.2";
+const VERSION = "4.3";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -993,6 +996,7 @@ function listaViajes(persona, cual) {
 function vJornada() {
   const f = miFichaje();
   return `${tarjetaFichaje()}${tarjetaViaje()}
+  ${pedidosDelCadete()}
   ${f || VJ.some(v => v.persona === quien && v.dia === HOY()) ? `<h2>Tus viajes de hoy</h2>${listaViajes(quien, HOY())}
   <h2>Recorrido</h2>
   <ul class="list"><li><span>Hoy</span><b class="tnum">${km(kmEntre(quien, HOY()))}</b></li>
@@ -1000,7 +1004,8 @@ function vJornada() {
   <p class="hint">La ubicación se registra únicamente mientras tenés un viaje abierto y la app en pantalla. Al cerrar el viaje, se apaga.</p>`;
 }
 
-const ESTADOS = { nuevo: "Entró recién", haciendo: "Lo están preparando", listo: "Listo para entregar" };
+const ESTADOS = { nuevo: "Entró recién", haciendo: "Lo están preparando", listo: "Listo para entregar",
+  encamino: "En camino con el cadete", rendir: "Entregado por el cadete · falta rendir" };
 // Solo los de los últimos días: uno abandonado hace mucho no queda colgado para siempre
 // (con margen por si el reloj del celular del cliente estaba corrido).
 const pendientes = () => PD.filter(p => p.estado !== "entregado" && p.estado !== "cancelado" && p.dia >= correrDia(HOY(), -2))
@@ -1026,13 +1031,15 @@ function timbre() {
 // El navegador solo deja sonar después de un toque: se "despierta" el audio con el primero.
 addEventListener("pointerdown", () => { try { sonido = sonido || new (window.AudioContext || window.webkitAudioContext)(); sonido.resume(); } catch (e) {} }, { once: true });
 function avisarPedidosNuevos(lista) {
-  const ids = lista.filter(p => p.estado === "nuevo").map(p => p.id);
+  const cad = esCadete();
+  const ids = lista.filter(p => cad ? p.estado === "encamino" && p.entrega === "lleva" : p.estado === "nuevo").map(p => p.id);
   if (pedidosVistos === null) { pedidosVistos = new Set(ids); return; }
   const llegaron = ids.filter(id => !pedidosVistos.has(id));
   ids.forEach(id => pedidosVistos.add(id));
-  if (!llegaron.length || !puedeVender()) return;
+  if (!llegaron.length || !(puedeVender() || cad)) return;
   timbre();
   const p = lista.find(x => x.id === llegaron[0]);
+  if (cad) { notificar("Tenés un pedido para llevar" + (p && p.direccion ? " a " + String(p.direccion).slice(0, 30) : "")); return; }
   notificar("Pedido nuevo" + (p && p.nombre ? " de " + String(p.nombre).slice(0, 30) : ""), "Ver", () => ir("pedidos"));
 }
 
@@ -1062,8 +1069,7 @@ function vPedidos() {
       </div>
       <p class="det">${esc((p.items || []).map(i => i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : "")).join("; "))}</p>
       <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) : "Lo pasa a buscar"} · ${esc(p.telefono)}</p>
-      <div class="cobro"><span>Entregado y cobrado</span>
-        ${PAGOS.map(f => `<button class="chip ok" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${f}')">${f}</button>`).join("")}</div>
+      ${accionesPedido(p)}
     </div>`).join("")
     : `<p class="vacio">No hay pedidos esperando. Cuando entre uno, aparece acá solo.</p>`}
 
@@ -1085,6 +1091,42 @@ async function copiarLink(b) {
   catch (e) { $("#linkPedir").select(); b.textContent = "Tocá Copiar en el teclado"; }
 }
 const estadoPedido = (id, e) => D.guardar("pedidos", id, { estado: e }).catch(fallo);
+/* Delivery: el pedido sale con el cadete, él marca cómo le pagaron al entregarlo, y la venta
+   entra a la caja recién cuando vuelve y rinde la plata (así el cierre del turno no da faltante). */
+function accionesPedido(p) {
+  const cobrarAca = `<div class="cobro"><span>${p.entrega === "lleva" ? "O entregado y cobrado acá" : "Entregado y cobrado"}</span>
+    ${PAGOS.map(f => `<button class="chip ok" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${f}')">${f}</button>`).join("")}</div>`;
+  const total = $$(suma(itemsDelLocal(p), "p"));
+  if (p.estado === "rendir") return `<div class="cobro"><span>El cadete lo entregó y cobró por ${esc((p.pago || "Efectivo").toLowerCase())}</span>
+    <button class="chip ok ancho" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${p.pago || "Efectivo"}')">Recibí ${total}</button></div>`;
+  if (p.entrega !== "lleva") return cobrarAca;
+  if (p.estado === "encamino") return `<p class="det mute">En la calle con el cadete. Cuando vuelva, rinde ${total}.</p>`;
+  return `<button class="btn" onclick="estadoPedido('${p.id}','encamino')">Sale con el cadete</button>
+    <details class="mas compacto"><summary>Lo entregamos nosotros</summary><div class="cuerpo">${cobrarAca}</div></details>`;
+}
+// Pantalla del cadete: lo que tiene que llevar y lo que tiene que rendir.
+const ciudad = "San Miguel de Tucumán";
+function pedidosDelCadete() {
+  const mios = PD.filter(p => p.entrega === "lleva" && (p.estado === "encamino" || p.estado === "rendir")).sort((a, b) => a.ts - b.ts);
+  const llevar = mios.filter(p => p.estado === "encamino"), rendir = mios.filter(p => p.estado === "rendir");
+  const efectivo = suma(rendir.filter(p => (p.pago || "Efectivo") === "Efectivo").map(p => ({ t: suma(itemsDelLocal(p), "p") })), "t");
+  return `<h2>Para entregar</h2>
+  ${llevar.length ? llevar.map(p => `<div class="card pedido">
+      <div class="cab-ped"><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc((p.items || []).map(i => i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : "")).join("; "))}</small></div>
+        <b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b></div>
+      <div class="row espacio-s">
+        <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.direccion || "") + ", " + ciudad)}" target="_blank" rel="noopener">Mapa: ${esc(p.direccion)}</a>
+        ${p.telefono ? `<a class="chip" href="tel:${esc(String(p.telefono).replace(/[^\d+]/g, ""))}">Llamar</a>` : ""}</div>
+      <div class="cobro"><span>Lo entregué y me pagó con</span>
+        ${PAGOS.map(f => `<button class="chip ok" onclick="entregoCadete('${p.id}','${f}')">${f}</button>`).join("")}</div>
+    </div>`).join("") : `<p class="vacio">No tenés pedidos para llevar. Cuando el local te asigne uno, suena y aparece acá.</p>`}
+  ${rendir.length ? `<h2>Para rendir en el local</h2><ul class="list">${rendir.map(p => `
+    <li><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc(p.pago || "Efectivo")}</small></div><b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b></li>`).join("")}</ul>
+    ${efectivo ? `<p class="hint">Tenés que entregar ${$$(efectivo)} en efectivo en la caja.</p>` : ""}` : ""}`;
+}
+function entregoCadete(id, pago) {
+  D.guardar("pedidos", id, { estado: "rendir", pago }).then(() => notificar("Marcado como entregado. Rendilo al volver.")).catch(fallo);
+}
 
 // Entregar un pedido lo convierte en venta, igual que una del mostrador.
 // Precio, costo y kilos salen SIEMPRE del menú del local, nunca de lo que mandó el cliente:
@@ -1679,8 +1721,9 @@ function vuelto(total) {
   const billetes = [1000, 2000, 5000, 10000, 20000].map(b => b * 100).filter(b => b > total).slice(0, 3);
   return `<div class="vuelto"><span>Paga con</span>
     ${billetes.map(b => `<button class="chip${pagaCon === b ? " on" : ""}" onclick="pagaCon=${pagaCon === b ? 0 : b};pintarHoja()">${$$(b)}</button>`).join("")}
-    <button class="chip${pagaCon && !billetes.includes(pagaCon) ? " on" : ""}" onclick="otroBillete()">Otro</button>
-    ${pagaCon >= total ? `<b class="tnum">Vuelto ${$$(pagaCon - total)}</b>` : ""}</div>`;
+    <button class="chip${pagaCon === total ? " on" : ""}" onclick="pagaCon=${total};pintarHoja()">Justo</button>
+    <button class="chip${pagaCon && pagaCon !== total && !billetes.includes(pagaCon) ? " on" : ""}" onclick="otroBillete()">Otro</button>
+    ${pagaCon === total ? `<b>Paga justo, sin vuelto</b>` : pagaCon > total ? `<b class="tnum">Vuelto ${$$(pagaCon - total)}</b>` : ""}</div>`;
 }
 function otroBillete() {
   const r = prompt("¿Con cuánto paga?", ""); if (r === null) return;
@@ -2157,13 +2200,14 @@ async function publicarMenu() {
   } catch (e) { menuPublicado = null; }
 }
 async function encender() {
-  const destinos = { faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => S = x, ventas: x => { VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
+  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => S = x, ventas: x => { VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
                      cierres: x => C = x, ajustes: x => AJ = x, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).
   escuchas.forEach(f => { try { f(); } catch (e) {} });
   P = []; S = []; V = []; G = []; C = []; AJ = []; FI = []; VJ = []; PD = []; FA = [];
   VL = []; GL = []; HV = []; HG = []; histDesde = null; pedidosVistos = null; menuPublicado = null;
-  const mias = enNube() && esCadete() ? ["fichajes", "viajes"] : COLS;
+  // El cadete lee el menú público (precios sin costos) para saber cuánto cobrar.
+  const mias = enNube() && esCadete() ? ["fichajes", "viajes", "pedidos", "menu"] : COLS;
   escuchas = mias.map(col => D.ver(col, datos => {
     destinos[col](datos.slice().sort((a, b) => (b.ts || b.entrada || 0) - (a.ts || a.entrada || 0) || (a.ord || 0) - (b.ord || 0)));
     if (col === "productos") P.sort((a, b) => (a.ord || 0) - (b.ord || 0));

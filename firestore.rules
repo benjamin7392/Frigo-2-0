@@ -86,7 +86,8 @@ service cloud.firestore {
     // Pedidos de clientes: el cliente crea el suyo y ve solo el suyo, con forma controlada.
     // El precio que manda el cliente NO se usa: la app del local cobra con su propio menú.
     match /pedidos/{id} {
-      allow read: if vende() || (entro() && resource.data.uid == request.auth.uid);
+      // El equipo (cadete incluido, para ver a dónde llevar) y el cliente, solo el suyo.
+      allow read: if personal() || (entro() && resource.data.uid == request.auth.uid);
       allow create: if dueno() || (entro()
         && request.resource.data.keys().hasOnly(['id', 'numero', 'dia', 'ts', 'estado', 'uid', 'nombre', 'telefono', 'entrega', 'direccion', 'items', 'total'])
         && request.resource.data.id == id
@@ -104,7 +105,11 @@ service cloud.firestore {
         && request.resource.data.direccion is string && request.resource.data.direccion.size() <= 120
         && request.resource.data.entrega in ['retira', 'lleva']
         && request.resource.data.items is list && request.resource.data.items.size() <= 20);
-      allow update: if vende() && cambia(['estado', 'pago']);
+      allow update: if (vende() && cambia(['estado', 'pago']))
+        // el cadete solo puede marcar como entregado un pedido que va en camino
+        || (personal() && resource.data.entrega == 'lleva' && resource.data.estado == 'encamino'
+            && request.resource.data.estado == 'rendir' && request.resource.data.pago in ['Efectivo', 'Transferencia']
+            && cambia(['estado', 'pago']));
       allow delete: if dueno();
     }
   }

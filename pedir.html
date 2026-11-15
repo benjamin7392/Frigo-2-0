@@ -237,6 +237,7 @@ function avisoCorto(t) {
 }
 // Después de pedir, el cliente ve en vivo en qué está su pedido.
 const TXT_ESTADO = { nuevo: "recibimos tu pedido.", haciendo: "lo estamos preparando.", listo: "¡tu pedido está listo!",
+  encamino: "tu pedido va en camino.", rendir: "ya te lo entregamos. ¡Gracias por elegirnos!",
   entregado: "ya te lo entregamos. ¡Gracias por elegirnos!", cancelado: "el local canceló el pedido. Escribinos por WhatsApp." };
 function seguirPedido(ref) {
   try { ref.onSnapshot(d => { if (d.exists && d.data().estado && d.data().estado !== estadoPedido) { estadoPedido = d.data().estado; if (paso === "listo") pintar(); } }, () => {}); } catch (e) {}

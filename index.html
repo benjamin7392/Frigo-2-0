@@ -29,7 +29,7 @@
 <title>FRIGO</title>
 <script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* =====================================================================
    FRIGO · sistema de diseño
@@ -50,7 +50,6 @@
   --on-bg:#ffffff; --on-ink:#0b2350;
   /* tipografía */
   --body:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --disp:"Kaushan Script",cursive;
   --t-xs:12px; --t-s:13.5px; --t-m:15px; --t-l:20px; --t-xl:clamp(34px,10vw,42px);
   /* espacio (múltiplos de 4) */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
@@ -96,10 +95,9 @@ h2{font-size:var(--t-s);font-weight:500;color:var(--mute);margin:var(--s6) 0 var
 
 /* ---------- encabezado ---------- */
 header{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s2) 0 var(--s2)}
-.logo{display:block;height:40px;width:auto}
+.logo{display:block;height:46px;width:auto}
 .logo-claro,html[data-tema="claro"] .logo-noche{display:none}
 html[data-tema="claro"] .logo-claro{display:block}
-.brand{font:400 34px/1 var(--disp)}
 .sw{display:none}
 .est{text-align:right;font-size:var(--t-xs);color:var(--mute);min-width:0}
 .est b{display:block;font-weight:500;color:var(--ink)}
@@ -383,7 +381,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <body>
 <main>
   <header>
-    <img class="logo logo-noche" src="logo.png" alt="Frigo Shop · Heladería" width="104" height="70"><img class="logo logo-claro" src="logo-azul.png" alt="" aria-hidden="true" width="104" height="70">
+    <img class="logo logo-noche" src="logo.png" alt="Frigo Heladería" width="85" height="46"><img class="logo logo-claro" src="logo-azul.png" alt="" aria-hidden="true" width="76" height="46">
     <div class="est" id="est"></div>
   </header>
   <div id="avisos"></div>
@@ -409,7 +407,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.3";
+const VERSION = "4.4";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");

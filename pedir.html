@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b2350">
 <title>Pedir en Frigo</title>
-<link href="https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Pedido para alguien que nunca usó un celular: una sola pregunta por pantalla,
    botones enormes, palabras de todos los días. Mismo sistema de diseño que la app
@@ -25,7 +25,7 @@ body{margin:0;color:var(--ink);font:500 19px/1.45 Poppins,system-ui,sans-serif;t
 main{max-width:520px;margin:0 auto;
   padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
   padding-block:16px calc(130px + env(safe-area-inset-bottom,0px))}
-.logo{display:block;height:64px;width:auto;margin:4px auto 20px}
+.logo{display:block;height:72px;width:auto;margin:4px auto 20px}
 h1{font-size:28px;font-weight:600;line-height:1.2;margin:8px 0 6px;text-wrap:balance}
 .ayuda{color:var(--mute);font-size:17px;font-weight:400;margin:0 0 18px}
 .paso{color:var(--mute);font-size:15px;font-weight:400;margin:0}
@@ -97,7 +97,7 @@ let datos = { nombre: "", telefono: "", direccion: "" }, numero = null, enviando
 const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder"];
 
 function pintar() {
-  const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Shop · Heladería">`;
+  const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
   let pie = false, txtBtn = "Seguir", puede = false, total = elegido ? elegido.precio : 0;
 
   if (paso === "que") {
@@ -271,7 +271,7 @@ function alertaSuave(t) {
       pintar();
     });
   } catch (e) {
-    $("#app").innerHTML = `<img class="logo" src="logo.png" alt="Frigo Shop · Heladería">
+    $("#app").innerHTML = `<img class="logo" src="logo.png" alt="Frigo Heladería">
       <h1>No pudimos abrir el menú</h1>
       <p class="ayuda">Puede ser tu internet. Probá de nuevo en un rato, o escribinos y te atendemos por WhatsApp.</p>
       <button class="grande" onclick="location.reload()">Probar de nuevo</button>

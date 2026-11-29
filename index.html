@@ -407,7 +407,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.4";
+const VERSION = "4.5";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -566,7 +566,7 @@ const TAM = [["1/4 kg",2,"l",.25],["1/2 kg",3,"l",.5],["1 kg",4,"l",1],["1 bocha
              ["1/4 litro",2,"l",.25],["1/2 litro",3,"l",.5],["1 litro",4,"l",1]];
 const LINEAS = ["Helados","Achilata","Palitos","Premium","Tortas","Promos","Extras","Otros","Ice Cream","Achilata premium"];
 
-/* Menú y precios reales de Frigo Shop (lista del dueño, 11/11/2026).
+/* Menú y precios reales de Frigo (lista del dueño, 11/11/2026).
    [id, línea, nombre, precio en pesos, gustos a elegir, kg de pote que salen de los baldes] */
 const MENU_REAL = [
   ["h_q", "Helados", "Helado 1/4 kg", 4500, 2, .25], ["h_m", "Helados", "Helado 1/2 kg", 7500, 3, .5], ["h_k", "Helados", "Helado 1 kg", 13000, 4, 1],
@@ -1307,7 +1307,7 @@ function cambiarCompra(i, d) {
 function textoCompra() {
   const { filas } = sugerencias(), pedir = filas.filter(f => f.cant > 0);
   const otros = FA.map(x => x.nombre).concat(S.filter(x => x.tipo === "insumo").map(x => x.nombre));
-  let t = "Pedido Frigo Shop — " + lindo(HOY()) + "\n";
+  let t = "Pedido Frigo — " + lindo(HOY()) + "\n";
   if (pedir.length) t += "\nHelado (baldes de 10 L):\n" + pedir.map(f => "• " + f.n + ": " + f.cant).join("\n") + "\n";
   if (otros.length) t += "\nOtras cosas:\n" + otros.map(x => "• " + x).join("\n") + "\n";
   return t;
@@ -1924,7 +1924,7 @@ async function cargarMenuReal(viejos, conStock) {
 }
 async function sembrar() {
   await cargarMenuReal(P.map(p => p.id).filter(id => /^p\d+_\d+$/.test(id)), false);
-  notificar("Menú de Frigo Shop cargado con sus precios.");
+  notificar("Menú de Frigo cargado con sus precios.");
   pintar();
 }
 /* Una sola vez: menú real + 1 balde de cada sabor para la prueba. En la nube se pregunta al
@@ -1947,7 +1947,7 @@ async function migrarMenu() {
     }
     await cargarMenuReal(viejos, true);
     await setAjuste("menu", MENU_VERSION);
-    notificar("Cargué el menú y los precios de Frigo Shop, y 1 balde de cada sabor para la prueba.");
+    notificar("Cargué el menú y los precios de Frigo, y 1 balde de cada sabor para la prueba.");
     pintar();
   } catch (e) { /* sin conexión o sin base todavía: se reintenta la próxima vez que abras */ }
   finally { migrando = false; }
@@ -2095,6 +2095,7 @@ document.addEventListener("focusout", () => { clearTimeout(tEscribir); tEscribir
 // Escape cierra la hoja o el menú abierto.
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("#capa").hidden) cerrarHoja(); document.querySelectorAll("details.menu[open]").forEach(d => d.open = false); } });
 function irHoy(v) { dia = HOY(); diaElegido = false; ir(v); }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && D) pintar(); });
 function moverDia(n) { const d = correrDia(dia, n); if (d <= HOY()) { elegirDia(d); } }
 function elegirDia(d) { dia = d || HOY(); diaElegido = dia !== HOY(); if (dia < correrDia(HOY(), -VIVO)) cargarHistoria(dia); pintar(); }
 function abrirHoja(t) { pagaCon = 0; hojaTab = t; eligiendo = null; elegidos = []; precioPara = null; teclado = ""; pintarHoja(); }

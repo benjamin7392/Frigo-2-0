@@ -199,7 +199,7 @@ function volver() {
 // Número de WhatsApp del local (en config.js), con formato internacional: 549 + área + número.
 const whatsapp = () => String((window.FRIGO && window.FRIGO.whatsapp) || "").replace(/\D/g, "");
 function linkWhatsApp() {
-  const t = "¡Hola Frigo Shop! Hice el pedido N° " + numero + " desde la página:\n"
+  const t = "¡Hola Frigo! Hice el pedido N° " + numero + " desde la página:\n"
     + "• " + elegido.nombre + (sabores.length ? " (" + sabores.join(", ") + ")" : "") + " — " + $$(elegido.precio) + "\n"
     + (entrega === "lleva" ? "Envío a: " + datos.direccion.trim() + "\n" : "Lo paso a buscar.\n")
     + "Nombre: " + datos.nombre.trim() + (datos.telefono.trim() ? " · Tel: " + datos.telefono.trim() : "");

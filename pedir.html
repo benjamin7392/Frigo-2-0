@@ -91,6 +91,8 @@ const pad = n => String(n).padStart(2, "0");
 const HOY = () => { const d = new Date(Date.now() - 6 * 3600000); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 
 let bd = null, P = [], S = [], agotados = [];
+// Envíos a domicilio: se apagan desde config.js (envios: false). Sin envíos, todo es "lo paso a buscar".
+const ENVIOS = !(window.FRIGO && window.FRIGO.envios === false), PASOS = ENVIOS ? 4 : 3;
 let paso = "que", elegido = null, sabores = [], entrega = null, ultimoPaso = null, estadoPedido = "nuevo";
 let datos = { nombre: "", telefono: "", direccion: "" }, numero = null, enviando = false;
 
@@ -101,7 +103,7 @@ function pintar() {
   let pie = false, txtBtn = "Seguir", puede = false, total = elegido ? elegido.precio : 0;
 
   if (paso === "que") {
-    h += `<p class="paso">Paso 1 de 4</p><h1>¿Qué querés llevar?</h1>
+    h += `<p class="paso">Paso 1 de ${PASOS}</p><h1>¿Qué querés llevar?</h1>
       <p class="ayuda">Tocá lo que quieras pedir.</p>`;
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Llamanos y te atendemos.</p>`;
     P.filter(p => p.linea !== "Extras").forEach(p => { h += `<button class="op${elegido && elegido.id === p.id ? " on" : ""}" onclick="elegir('${p.id}')">
@@ -111,7 +113,7 @@ function pintar() {
 
   } else if (paso === "gustos") {
     const faltan = elegido.mx - sabores.length;
-    h += `<p class="paso">Paso 2 de 4</p><h1>¿Qué gustos?</h1>
+    h += `<p class="paso">Paso 2 de ${PASOS}</p><h1>¿Qué gustos?</h1>
       <p class="ayuda">${!sabores.length ? `Elegí hasta ${elegido.mx} gusto${elegido.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Seguir.` : "Listo. Tocá Seguir."}</p>`;
     // Los que hoy no hay van al final, para no tener que pasarlos de largo.
     MENU.map((s, i) => [s, i]).sort((a, b) => agotados.includes(a[0]) - agotados.includes(b[0])).forEach(([s, i]) => {
@@ -133,7 +135,7 @@ function pintar() {
     pie = true; puede = !!entrega;
 
   } else if (paso === "datos") {
-    h += `<p class="paso">Paso 4 de 4</p><h1>¿Cómo te llamás?</h1>
+    h += `<p class="paso">Paso ${PASOS} de ${PASOS}</p><h1>¿Cómo te llamás?</h1>
       <p class="ayuda">Para saber de quién es el pedido.</p>
       <input id="nombre" aria-label="Tu nombre" value="${esc(datos.nombre)}" placeholder="Tu nombre" autocomplete="name" oninput="datos.nombre=this.value;revisar()">
       <p class="ayuda espacio">Tu teléfono, por si necesitamos llamarte.</p>
@@ -184,6 +186,7 @@ function tocarGusto(i) {
   pintar();
 }
 function siguiente() {
+  if (!ENVIOS && (paso === "que" && !elegido.mx || paso === "gustos")) { entrega = "retira"; paso = "datos"; return pintar(); }
   if (paso === "que") paso = elegido.mx ? "gustos" : "donde";
   else if (paso === "gustos") paso = "donde";
   else if (paso === "donde") paso = "datos";
@@ -193,7 +196,7 @@ function siguiente() {
 function volver() {
   if (paso === "gustos") paso = "que";
   else if (paso === "donde") paso = elegido.mx ? "gustos" : "que";
-  else if (paso === "datos") paso = "donde";
+  else if (paso === "datos") paso = ENVIOS ? "donde" : elegido.mx ? "gustos" : "que";
   pintar();
 }
 // Número de WhatsApp del local (en config.js), con formato internacional: 549 + área + número.

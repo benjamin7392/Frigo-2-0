@@ -6,6 +6,9 @@
 window.FRIGO = {
   // WhatsApp del local para los pedidos del link: 549 + código de área + número, sin 0 ni 15.
   whatsapp: "5493814164185",
+  // Envíos a domicilio y GPS del reparto. Apagados: los pedidos son para pasar a buscar.
+  envios: false,
+  gps: false,
   firebase: {
     apiKey:     "AIzaSyB-inIgCwkHqhYPvNCjjCt63QFer0P3_FA",
     authDomain: "frigo-27072.firebaseapp.com",

@@ -23,8 +23,7 @@ service cloud.firestore {
     match /productos/{id} { allow read: if vende(); allow write: if dueno(); }
 
     // Stock de sabores: el cliente lo lee para no ofrecer lo agotado.
-    // Quien vende solo toca los baldes: los descuenta al vender, y al deshacer una venta puede
-    // devolver hasta 1 balde por vez. Cargar mercadería nueva es cosa del dueño.
+    // Quien vende solo marca "Hay" (1) o "Sin stock" (0) en el campo baldes.
     match /sabores/{id} {
       allow read: if entro();
       allow create: if dueno();
@@ -43,7 +42,8 @@ service cloud.firestore {
       allow read: if vende();
       allow create: if vende() && noFutura(request.resource.data.ts)
         && request.resource.data.total is number && request.resource.data.total >= 0;
-      allow update: if dueno();
+      // Quien vende solo puede marcar que una transferencia llegó (campo ok).
+      allow update: if dueno() || (vende() && cambia(['ok', 'id']) && request.resource.data.ok is bool);
       allow delete: if dueno() || (vende() && recien());
     }
     match /gastos/{id} {

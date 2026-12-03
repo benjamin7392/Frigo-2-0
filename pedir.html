@@ -116,7 +116,8 @@ function pintar() {
     h += `<p class="paso">Paso 2 de ${PASOS}</p><h1>¿Qué gustos?</h1>
       <p class="ayuda">${!sabores.length ? `Elegí hasta ${elegido.mx} gusto${elegido.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Seguir.` : "Listo. Tocá Seguir."}</p>`;
     // Los que hoy no hay van al final, para no tener que pasarlos de largo.
-    MENU.map((s, i) => [s, i]).sort((a, b) => agotados.includes(a[0]) - agotados.includes(b[0])).forEach(([s, i]) => {
+    // Siempre de la A a la Z (los que no hay quedan en su lugar, marcados).
+    MENU.map((s, i) => [s, i]).sort((a, b) => a[0].localeCompare(b[0], "es", { sensitivity: "base" })).forEach(([s, i]) => {
       const no = agotados.includes(s);
       h += `<button class="op${sabores.includes(s) ? " on" : ""}" ${no ? "disabled" : ""} onclick="tocarGusto(${i})">
         <span><b>${esc(s)}</b>${no ? `<small>Hoy no hay</small>` : ""}</span><span class="tic"></span></button>`;

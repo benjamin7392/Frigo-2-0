@@ -59,11 +59,11 @@ function stkEstSabor(i) {
   return b <= NADA ? "no" : s.poco && b < 0.75 ? "poco" : "hay";
 }
 const stkSabores = () => MENU.map((n, i) => ({ id: "s" + i, i, nombre: n, grupo: "sabores", lista: "venta", estado: stkEstSabor(i), ord: i, sabor: true }));
-// Todas las filas activas (sin propuestos), ordenadas por grupo y orden.
+// Todas las filas activas (sin propuestos), por grupo y, dentro de cada grupo, en orden alfabético.
 function stkFilas() {
   const gi = g => STK_GRUPOS.findIndex(x => x[0] === g);
   return stkSabores().concat(stkTodosItems().filter(x => x.estado !== "propuesto"))
-    .sort((a, b) => gi(a.grupo) - gi(b.grupo) || (+a.ord || 0) - (+b.ord || 0) || a.nombre.localeCompare(b.nombre, "es"));
+    .sort((a, b) => gi(a.grupo) - gi(b.grupo) || a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
 }
 const stkBuscarFila = id => stkFilas().concat(stkTodosItems()).find(x => x.id === id);
 // Lo anotado a mano ("Otras cosas que faltan") y lo viejo que quedó en `sabores` como insumo.
@@ -248,7 +248,7 @@ function stkTexto(lista) {
   if (!f.length && !otras.length) return "";
   let t = "Frigo · " + (lista === "venta" ? "Pedido de helados y productos" : "Pedido de insumos") + "\n" + lindo(HOY()) + "\n";
   STK_GRUPOS.forEach(([g, nom]) => {
-    const de = f.filter(x => x.grupo === g).sort((a, b) => (a.estado === b.estado ? 0 : a.estado === "no" ? -1 : 1));
+    const de = f.filter(x => x.grupo === g).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
     if (de.length) t += "\n" + (g === "sabores" ? "Sabores de helado" : nom) + ":\n" + de.map(x => "• " + x.nombre + (x.estado === "poco" ? " (queda poco)" : " (no hay)")).join("\n") + "\n";
   });
   if (otras.length) t += "\nOtras cosas:\n" + otras.map(x => "• " + x).join("\n") + "\n";
@@ -348,7 +348,7 @@ function stkFaltaHtml() {
   const f = stkFilas().filter(x => x.estado !== "hay");
   [...stkSel].forEach(id => { if (!f.some(x => x.id === id)) stkSel.delete(id); });
   const lado = (lista, tit) => {
-    const de = f.filter(x => x.lista === lista).sort((a, b) => (a.estado === b.estado ? 0 : a.estado === "no" ? -1 : 1));
+    const de = f.filter(x => x.lista === lista).sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
     return `<section class="stk-lado"><h2>${tit}</h2>
       ${de.length ? `<ul class="list stk-chk">${de.map(x => `
         <li><label><input type="checkbox" ${stkSel.has(x.id) ? "checked" : ""} ${puedeVender() ? "" : "disabled"} onchange="stkTildar('${x.id}',this.checked)">

@@ -5,6 +5,7 @@
    - pagosprov   { prov, dia, ts, monto, medio, nota, por, gasto }
    Cada pago crea además un gasto espejo en `gastos` (rubro "Proveedores"): en efectivo con caja: true
    (baja la caja y el cierre lo ve), por transferencia con caja: false (salida del período, no de la caja).
+   El espejo dice solo "Pago a proveedor" (el equipo lee `gastos`): el nombre queda en `pagosprov`, que es del dueño.
    Exporta para el tablero y el cierre: prvPagosEntre, prvComprasEntre, prvDeudas, prvBorrarPago. */
 "use strict";
 
@@ -55,6 +56,26 @@ function prvDeudas() {
   });
 }
 
+// Un pago o compra de un día viejo cambia el resumen guardado del tablero: se olvida para que se rehaga.
+function prvOlvidar(dia) { if (dia && dia < correrDia(HOY(), -1) && typeof tabOlvidarDia === "function") tabOlvidarDia(dia); }
+
+/* ---------- teléfono ---------- */
+// Solo los números de un celular argentino, sin 54, 9, 0 ni 15: "381 15 412-3456" → "3814123456".
+function prvTelDigitos(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.startsWith("54")) d = d.slice(2);
+  if (d.startsWith("9") && d.length === 11) d = d.slice(1);
+  if (d.startsWith("0")) d = d.slice(1);
+  if (d.length === 12) { const m = /^(\d{2,4})15(\d{6,8})$/.exec(d); if (m && (m[1] + m[2]).length === 10) d = m[1] + m[2]; }
+  return d.length === 10 ? d : "";
+}
+// "3814123456" → "381 412-3456"; Buenos Aires "1141234567" → "11 4123-4567". Si no se entiende, como lo escribieron.
+function prvTelLindo(t) {
+  const d = prvTelDigitos(t);
+  if (!d) return String(t || "").trim();
+  return d.startsWith("11") ? "11 " + d.slice(2, 6) + "-" + d.slice(6) : d.slice(0, 3) + " " + d.slice(3, 6) + "-" + d.slice(6);
+}
+
 /* ---------- semanas y meses ---------- */
 const prvMesLindo = m => PRV_MESES[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
 const prvSemLinda = l => { const [, m, d] = l.split("-").map(Number); return "Semana del lun " + d + "/" + m; };
@@ -77,9 +98,11 @@ function prvTotalesHtml(pagos) {
 function prvVista() {
   if (!esDueno()) return `<h2>Proveedores</h2><p class="vacio">Esta pantalla es solo para el dueño.</p>`;
   if (prvSel && prvSel !== "__nuevo" && !prvDe(prvSel)) { prvSel = null; prvModo = null; }
-  return `<div class="tit-accion"><h2>Proveedores</h2>
+  // Con un proveedor abierto hay un solo "volver": en el celular a la lista; en la compu (lista al lado) a Más.
+  const atras = prvSel ? `<button class="volver prv-atras" onclick="prvCerrar()">‹ Proveedores</button><button class="volver prv-atras-mas" onclick="ir('mas')">‹ Más</button>` : "";
+  return `<div class="prv-grilla${prvSel ? " prv-abierto" : ""}">${atras}<div class="tit-accion prv-tit"><h2>Proveedores</h2>
       <button class="chip" onclick="prvNuevo()">+ Nuevo</button></div>
-    <div class="prv-grilla"><div class="grilla prv-in${prvSel ? " prv-con-sel" : ""}">
+    <div class="grilla prv-in${prvSel ? " prv-con-sel" : ""}">
       <div class="prv-izq">${prvListaHtml()}</div>
       <div class="prv-der">${prvSel === "__nuevo" ? prvFichaHtml(null) : prvSel ? prvDetalleHtml(prvDe(prvSel)) : prvElegiHtml()}</div>
     </div></div>`;
@@ -112,8 +135,6 @@ function prvElegiHtml() {
   return prvLista.length ? `<div class="card prv-elegi"><p class="hint">Tocá un proveedor para ver lo que le compraste, lo que le pagaste y anotar un pago.</p></div>` : "";
 }
 
-const prvVolverLista = () => `<button class="lnk prv-atras" onclick="prvCerrar()">‹ Todos los proveedores</button>`;
-
 function prvDetalleHtml(p) {
   if (!p) return "";
   if (prvModo === "editar") return prvFichaHtml(p);
@@ -127,10 +148,11 @@ function prvDetalleHtml(p) {
     p.activo === false ? ["Volver a activar", `prvActivo('${p.id}',true)`] : movs ? ["Desactivar", `prvActivo('${p.id}',false)`] : null,
     !movs ? ["Borrar proveedor", `prvBorrarProv('${p.id}')`, true] : null,
   ];
-  return `${prvVolverLista()}
-    <div class="tit-accion prv-cab"><div class="ls"><b class="prv-nom">${esc(p.nombre)}</b>
-      <small>${p.activo === false ? "Desactivado · " : ""}${p.tel ? `<a href="tel:${esc(String(p.tel).replace(/[^\d+]/g, ""))}">${esc(p.tel)}</a>` : "Sin teléfono"}${p.nota ? " · " + esc(p.nota) : ""}</small></div>
+  const dig = prvTelDigitos(p.tel), telMarcar = String(p.tel || "").replace(/[^\d+]/g, "");
+  return `<div class="tit-accion prv-cab"><div class="ls"><b class="prv-nom">${esc(p.nombre)}</b>
+      <small>${p.activo === false ? "Desactivado · " : ""}${p.tel ? `<span class="tnum">${esc(prvTelLindo(p.tel))}</span>` : "Sin teléfono"}${p.nota ? " · " + esc(p.nota) : ""}</small></div>
       ${menu(acciones)}</div>
+    ${telMarcar ? `<div class="prv-contacto${dig ? " dos" : ""}"><a class="btn ghost" href="tel:${esc(telMarcar)}">Llamar</a>${dig ? `<a class="btn ghost" href="https://wa.me/549${dig}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</div>` : ""}
     <div class="hero"><span class="lab">${c.conCompras ? (c.debe < 0 ? "Le pagaste de más" : "Le debés") : "Pagado en total"}</span>
       <span class="big tnum ${cl}">${$$(c.conCompras ? Math.abs(c.debe) : c.pagado)}</span>
       ${c.conCompras && c.debe === 0 ? `<span class="sub">Estás al día</span>` : ""}</div>
@@ -162,8 +184,9 @@ function prvFormHtml(p, c) {
       oninput="prvF.monto=this.value">
     ${pago && c.debe > 0 ? `<div class="row prv-todo"><button class="chip" onclick="prvTodo(${c.debe})">Todo lo que le debés: ${$$(c.debe)}</button></div>` : ""}
     ${pago ? `<label class="f">¿Cómo le pagás?</label>
-    <div class="seg" role="group" aria-label="Medio de pago">${PAGOS.map(m => `<button class="chip${prvF.medio === m ? " on" : ""}" aria-pressed="${prvF.medio === m}" onclick="prvMedio('${m}')">${m}</button>`).join("")}</div>
-    <p class="hint">${prvF.medio === "Efectivo" ? "Sale de la caja: la app lo descuenta del efectivo de ese día." : "No toca la caja."}</p>` : ""}
+    <div class="seg" role="group" aria-label="Medio de pago">${["Efectivo", "Transferencia"].map(m => { const on = (prvF.medio || "Efectivo") === m;
+      return `<button class="chip${on ? " on" : ""}" aria-pressed="${on}" onclick="prvMedio('${m}')">${m}</button>`; }).join("")}</div>
+    <p class="hint">${prvF.medio !== "Transferencia" ? "Sale de la caja: la app lo descuenta del efectivo de ese día." : "No toca la caja."}</p>` : ""}
     <div class="dos">
       <div><label class="f" for="prvDia">Fecha</label>
         <input id="prvDia" type="date" max="${hoy}" value="${esc(prvF.dia || hoy)}" onchange="prvF.dia=this.value"></div>
@@ -177,13 +200,12 @@ function prvFormHtml(p, c) {
 
 function prvFichaHtml(p) {
   const n = !p;
-  return `${prvVolverLista()}
-    <div class="card prv-form">
+  return `<div class="card prv-form">
     <b>${n ? "Nuevo proveedor" : "Editar " + esc(p.nombre)}</b>
     <label class="f" for="prvNom">Nombre</label>
     <input id="prvNom" type="text" autocomplete="off" maxlength="60" placeholder="Ej. el que trae los baldes" value="${esc(prvF.nombre || "")}" oninput="prvF.nombre=this.value">
     <label class="f" for="prvTel">Teléfono (opcional)</label>
-    <input id="prvTel" type="tel" inputmode="tel" autocomplete="off" maxlength="30" value="${esc(prvF.tel || "")}" oninput="prvF.tel=this.value">
+    <input id="prvTel" type="tel" inputmode="tel" autocomplete="off" maxlength="30" placeholder="Ej. 381 412-3456" value="${esc(prvF.tel || "")}" oninput="prvF.tel=this.value">
     <label class="f" for="prvNotaP">Nota (opcional)</label>
     <input id="prvNotaP" type="text" autocomplete="off" maxlength="120" placeholder="Ej. viene los martes" value="${esc(prvF.nota || "")}" oninput="prvF.nota=this.value">
     <button class="btn" onclick="prvGuardarProv()">Guardar</button>
@@ -254,9 +276,10 @@ async function prvBorrarProv(id) {
 }
 
 // El gasto espejo de un pago: siempre se arma igual (sirve para crearlo y para restaurarlo).
+// Sin el nombre del proveedor: el equipo lee `gastos`. El segundo parámetro se ignora (compatibilidad).
 const prvEspejo = (pago, nombre) => ({
-  dia: pago.dia, ts: pago.ts, por: pago.por, concepto: "Pago a " + nombre, rubro: "Proveedores",
-  monto: pago.monto, caja: pago.medio === "Efectivo", prov: pago.prov, pagoProv: pago.id });
+  dia: pago.dia, ts: pago.ts, por: pago.por, concepto: "Pago a proveedor", rubro: "Proveedores",
+  monto: pago.monto, caja: pago.medio === "Efectivo", pagoProv: pago.id });
 
 async function prvGuardarPago() {
   prvLeer();
@@ -271,6 +294,7 @@ async function prvGuardarPago() {
   try {
     await D.guardar("gastos", pago.gasto, prvEspejo(pago, p.nombre));
     await D.guardar("pagosprov", pago.id, pago);
+    prvOlvidar(dia);
     prvModo = null; prvF = {};
     const cerrado = medio === "Efectivo" && typeof cierreDe === "function" && cierreDe(dia);
     notificar("Pago de " + $$(monto) + " a " + p.nombre + " guardado" + (cerrado ? ". Ese día ya estaba cerrado: revisá el cierre." : ""),
@@ -290,8 +314,9 @@ async function prvGuardarCompra() {
   const id = D.nuevoId();
   try {
     await D.guardar("compras", id, compra);
+    prvOlvidar(dia);
     prvModo = null; prvF = {};
-    notificar("Compra de " + $$(monto) + " anotada", "Deshacer", async () => { try { await D.borrar("compras", id); prvRepintar(); } catch (e) { fallo(e); } });
+    notificar("Compra de " + $$(monto) + " anotada", "Deshacer", async () => { try { await D.borrar("compras", id); prvOlvidar(dia); prvRepintar(); } catch (e) { fallo(e); } });
   } catch (e) { fallo(e); }
   prvGuardando = false; prvRepintar();
 }
@@ -301,6 +326,7 @@ async function prvQuitarPago(pago, callado) {
   try {
     await D.borrar("pagosprov", pago.id);
     if (pago.gasto) await D.borrar("gastos", pago.gasto);
+    prvOlvidar(pago.dia);
     prvRepintar();
     if (callado) { notificar("Pago deshecho"); return; }
     notificar("Pago borrado", "Deshacer", async () => {
@@ -308,6 +334,7 @@ async function prvQuitarPago(pago, callado) {
         if (pago.gasto) await D.guardar("gastos", pago.gasto, prvEspejo(pago, prvNombre(pago.prov)));
         const { id, ...resto } = pago;
         await D.guardar("pagosprov", id, resto);
+        prvOlvidar(pago.dia);
         notificar("Pago restaurado"); prvRepintar();
       } catch (e) { fallo(e); }
     });
@@ -321,8 +348,8 @@ function prvBorrarPago(id) {
 async function prvBorrarCompra(id) {
   const c = prvCompras.find(x => x.id === id); if (!c) return;
   try {
-    await D.borrar("compras", id); prvRepintar();
-    notificar("Compra borrada", "Deshacer", async () => { try { const { id: i, ...resto } = c; await D.guardar("compras", i, resto); prvRepintar(); } catch (e) { fallo(e); } });
+    await D.borrar("compras", id); prvOlvidar(c.dia); prvRepintar();
+    notificar("Compra borrada", "Deshacer", async () => { try { const { id: i, ...resto } = c; await D.guardar("compras", i, resto); prvOlvidar(c.dia); prvRepintar(); } catch (e) { fallo(e); } });
   } catch (e) { fallo(e); }
 }
 
@@ -334,7 +361,15 @@ async function prvBorrarCompra(id) {
 #app .prv-in{display:block}
 #app .prv-in.prv-con-sel>.prv-izq{display:none}
 #app .prv-in:not(.prv-con-sel)>.prv-der{display:none}
-.prv-atras{margin:0 0 var(--s2,8px);min-height:44px}
+#app:has(.prv-abierto)>.volver{display:none}
+.prv-atras,.prv-atras-mas{margin:0;min-height:48px}
+.prv-atras-mas{display:none}
+.prv-tit{margin-top:0}
+.prv-tit h2{margin:var(--s3,12px) 0 var(--s4,16px);font-size:var(--t-l);font-weight:var(--peso-f);color:var(--ink);letter-spacing:-.01em}
+.prv-abierto .prv-tit h2{margin-top:0}
+.prv-contacto{margin:var(--s3,12px) 0 0}
+.prv-contacto .btn{min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.prv-contacto:not(.dos) .btn{width:100%}
 .prv-cab{margin-top:0}
 .prv-nom{font-size:var(--t-l,20px);font-weight:600;white-space:normal}
 .prv-cab small{display:block;color:var(--mute)}
@@ -355,6 +390,9 @@ async function prvBorrarCompra(id) {
   #app .prv-grilla .prv-in.prv-in>.prv-izq,#app .prv-grilla .prv-in.prv-in>.prv-der{display:block}
   #app .prv-in>.prv-der{position:sticky;top:var(--s3,12px)}
   .prv-atras{display:none}
+  .prv-atras-mas{display:inline-flex}
+  /* un solo número grande a la vez: con un proveedor abierto, el total de la lista se achica */
+  .prv-con-sel .prv-izq .hero .big{font-size:var(--t-l,22px);margin:2px 0}
 }
 @media (max-width:420px){.prv-tot{grid-template-columns:1fr}}`;
   document.head.appendChild(s);

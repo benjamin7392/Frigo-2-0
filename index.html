@@ -40,7 +40,9 @@
    Estados con texto o forma además del color:
      hay / confirmado = salvia · poco = arena · no hay = terracota · pendiente = celeste grisáceo.
    Temas: "claro" (predeterminado, papel cálido) y "noche" (oscuro tenue). "auto" sigue al celular.
-   Tamaños: celular (< 600) · tablet (600–899, barra abajo) · ancho (≥ 900: tablet horizontal y compu, menú lateral).
+   Tamaños: celular (< 600, barra abajo) · tablet (600–899, riel lateral de íconos) · ancho (≥ 900: menú lateral con nombres).
+   Texto: --warn es solo para puntos e íconos; como texto va --warn-t (contraste ≥ 4.5:1).
+   Bordes de controles (chips, botones de borde, segmentos) en --ctl (≥ 3:1 sobre el fondo).
    ===================================================================== */
 :root{
   /* color: papel cálido */
@@ -61,7 +63,7 @@
   --on-bg:#ffffff; --on-ink:#ffffff;
   /* tipografía */
   --body:"Poppins",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --t-xs:13px; --t-s:14px; --t-m:16px; --t-l:22px; --t-xl:clamp(36px,10vw,46px);
+  --t-xs:14px; --t-s:16px; --t-m:16px; --t-l:22px; --t-xl:clamp(36px,10vw,46px);
   --peso-n:400; --peso-m:500; --peso-f:600;
   /* espacio (múltiplos de 4) */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
@@ -71,7 +73,7 @@
   /* toque y movimiento */
   --toque:48px; --t-rap:150ms; --t-med:220ms; --curva:cubic-bezier(.2,.7,.2,1);
   /* medidas de la estructura */
-  --col:560px; --nav-w:244px; --ancho-max:1180px;
+  --col:560px; --nav-w:244px; --riel-w:104px; --ancho-max:1180px;
   color-scheme:light;
   /* nombres viejos que usa el código: apuntan a los nuevos */
   --card:var(--surf); --card2:var(--surf2); --mag:var(--acc); --yel:var(--warn); --teal:var(--ink);
@@ -141,7 +143,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:var(--s
 .est span.pa{display:inline-flex;align-items:center;gap:6px;color:var(--warn-t);font-weight:var(--peso-m)}
 .est span.pa:before{display:none}
 .pt,.pa{color:inherit}
-.who{color:var(--mute);background:none;border:0;padding:2px 0;font-size:var(--t-xs);flex-basis:100%;text-align:right}
+.who{color:var(--mute);background:none;border:0;padding:2px 0;font-size:var(--t-xs);flex-basis:100%;text-align:right;min-height:var(--toque)}
 .who:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 /* aviso de sin señal (lo arma pintar) */
 #senal{display:flex;gap:var(--s3);align-items:flex-start;background:var(--warn-bg);color:var(--warn-t);border-radius:var(--r2);padding:var(--s3) var(--s4);margin:0 0 var(--s3);font-size:var(--t-s);line-height:1.45}
@@ -206,7 +208,7 @@ details.menu>summary:hover{background:var(--surf2);color:var(--ink)}
 details.menu>summary::-webkit-details-marker{display:none}
 details.menu[open]>summary{background:var(--surf2);color:var(--ink)}
 details.menu>div{position:absolute;right:0;top:calc(var(--toque) + 2px);z-index:20;min-width:200px;background:var(--surf);border-radius:var(--r1);box-shadow:var(--sombra-menu);padding:var(--s1);display:grid;animation:abrir var(--t-rap) var(--curva)}
-details.menu>div button{background:none;border:0;text-align:left;min-height:44px;padding:10px var(--s3);border-radius:8px;font-size:var(--t-s)}
+details.menu>div button{background:none;border:0;text-align:left;min-height:var(--toque);padding:10px var(--s3);border-radius:8px;font-size:var(--t-s)}
 details.menu>div button:hover{background:var(--surf2)}
 details.menu>div button.peligro{color:var(--bad-t)}
 
@@ -217,30 +219,31 @@ details.menu>div button.peligro{color:var(--bad-t)}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
 /* tarjetas en varias columnas (las vistas la usan en pantallas anchas) */
 .grilla{display:grid;grid-template-columns:1fr;gap:var(--s3);align-items:start}
-.grilla>.card+.card{margin-top:0}
+.grilla>.card+.card,.grilla>*{margin:0}
 /* chip: botón chico redondeado */
-.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surf);border:0;border-radius:999px;min-height:var(--toque);padding:10px 18px;font-size:var(--t-s);font-weight:var(--peso-m);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2);white-space:nowrap}
-.chip:hover:not([disabled]){box-shadow:inset 0 0 0 1px var(--ctl)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surf);border:0;border-radius:999px;min-height:var(--toque);padding:10px 18px;font-size:var(--t-s);font-weight:var(--peso-m);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ctl);white-space:nowrap}
+.chip:hover:not([disabled]){box-shadow:inset 0 0 0 1.5px var(--ink)}
 .chip.on{background:var(--acc);color:var(--acc-ink);box-shadow:none}
-.chip.ok{background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2)}
+.chip.ok{background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl)}
 .chip[disabled]{opacity:.45;text-decoration:line-through;cursor:default}
 .chip.sinst{color:var(--bad-t);background:var(--bad-bg);box-shadow:none}
 .chip.sinst.on{background:var(--bad-t);color:#fff}
 a.chip{text-decoration:none;color:var(--ink)}
 /* control segmentado (filtros, forma de pago, rango) */
-.seg{display:flex;background:var(--surf2);border-radius:var(--r1);padding:4px;gap:4px;box-shadow:inset 0 0 0 1px var(--line)}
-.seg .chip{flex:1;background:none;box-shadow:none;border-radius:9px;min-height:44px;padding:8px 6px;text-align:center;color:var(--mute);white-space:normal;line-height:1.25}
-.seg .chip:hover:not(.on){color:var(--ink);box-shadow:none}
-.seg .chip.on{background:var(--surf);color:var(--ink);box-shadow:var(--sombra2),inset 0 0 0 1px var(--line)}
+.seg{display:flex;gap:var(--s2)}
+.seg .chip{flex:1;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl);border-radius:var(--r1);min-height:var(--toque);padding:8px 6px;text-align:center;color:var(--ink);white-space:normal;line-height:1.25}
+.seg .chip:hover:not(.on){box-shadow:inset 0 0 0 1.5px var(--ink)}
+.seg .chip.on{background:var(--acc);color:var(--acc-ink);box-shadow:none}
+.seg .chip.on:before{content:"✓";font-weight:var(--peso-f)}
 /* botón principal y secundario */
 .btn{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;background:var(--acc);color:var(--acc-ink);border:0;border-radius:var(--r1);min-height:56px;padding:14px 20px;font-weight:var(--peso-m);font-size:17px;margin-top:var(--s3);box-shadow:0 1px 2px rgba(40,60,50,.18)}
 .btn:hover:not([disabled]){background:var(--acc-hov)}
 .btn[disabled]{background:var(--surf2);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2);cursor:default}
-.btn.ghost{background:var(--surf);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn.ghost{background:var(--surf);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ctl)}
 .btn.ghost:hover:not([disabled]){background:var(--surf2)}
 .btn.verde{background:var(--acc);color:var(--acc-ink)}
 .btn.grande{font-size:17px;margin:var(--s2) 0 var(--s4)}
-.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px;font-size:var(--t-s);padding:var(--s2) 0;min-height:40px}
+.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;text-decoration-color:var(--ctl);text-underline-offset:4px;font-size:var(--t-s);padding:var(--s2) 0;min-height:var(--toque)}
 .lnk:hover{color:var(--ink);text-decoration-color:currentColor}
 /* formularios */
 label.f{display:block;margin:var(--s4) 0 6px;font-size:var(--t-s);font-weight:var(--peso-m);color:var(--mute)}
@@ -251,10 +254,11 @@ input:hover,select:hover,textarea:hover{box-shadow:inset 0 0 0 1px var(--mute)}
 input:focus,select:focus,textarea:focus{outline:none;box-shadow:inset 0 0 0 2px var(--acc),0 0 0 4px var(--acc-soft)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 input[type=checkbox],input[type=radio]{min-height:0;box-shadow:none;accent-color:var(--acc)}
-input.mini{width:104px;min-height:44px;padding:8px 10px;font-size:var(--t-m);text-align:right;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl)}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2.5px solid var(--marca);outline-offset:2px}
+input.mini{width:104px;min-height:var(--toque);padding:8px 10px;font-size:var(--t-m);text-align:right;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl)}
 .precio-campo{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:var(--t-s)}
-.mini.falta{box-shadow:inset 0 0 0 2px var(--warn);background:var(--warn-bg)}
-.r small.auto{display:block;font-size:12px;color:var(--faint);text-align:right}
+.mini.falta{box-shadow:inset 0 0 0 2px var(--warn-t);background:var(--warn-bg)}
+.r small.auto{display:block;font-size:var(--t-xs);color:var(--faint);text-align:right}
 .barra{height:6px;border-radius:6px;background:var(--surf2);overflow:hidden;margin-top:6px}
 .barra i{display:block;height:100%;border-radius:6px;background:var(--acc);opacity:.7}
 /* interruptor: casilla con texto, se ve como llave */
@@ -273,7 +277,7 @@ input.mini{width:104px;min-height:44px;padding:8px 10px;font-size:var(--t-m);tex
 .tile-btn:active{background:var(--acc-soft)}
 .tile-btn b{display:block;font-weight:var(--peso-m);font-size:var(--t-m);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile-btn small{display:block;color:var(--mute);font-size:var(--t-s)}
-.tile-btn.libre{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line2);border:0}
+.tile-btn.libre{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ctl);border:0}
 .tile-btn.libre b{color:var(--mute)}
 .tile-btn.sinp small{color:var(--warn-t);font-weight:var(--peso-m)}
 
@@ -292,7 +296,7 @@ input.mini{width:104px;min-height:44px;padding:8px 10px;font-size:var(--t-m);tex
 .vent .sab{display:block;color:var(--mute);font-size:var(--t-xs)}
 .vent li>details.menu{margin:-10px -10px -6px -4px}
 .turno .cab .ls{min-width:0;text-align:left}
-.fecha-cal{position:relative;margin-left:auto;color:var(--mute);font-size:var(--t-xs);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:var(--s3) 0}
+.fecha-cal{position:relative;margin-left:auto;color:var(--mute);font-size:var(--t-xs);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:var(--s3) 0;min-height:var(--toque);display:inline-flex;align-items:center}
 .fecha-cal input{position:absolute;inset:0;opacity:0;width:100%;padding:0;box-shadow:none;cursor:pointer;min-height:0}
 .vent .r small{display:block;color:var(--mute);font-size:var(--t-xs)}
 
@@ -331,7 +335,7 @@ input.mini{width:104px;min-height:44px;padding:8px 10px;font-size:var(--t-m);tex
 nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:color-mix(in srgb,var(--surf) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav .marca,nav .sep{display:none}
 nav .in{max-width:var(--col);margin:0 auto;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;padding:6px max(8px,env(safe-area-inset-left,0px)) 6px}
-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font-size:12px;font-weight:var(--peso-m);line-height:1.1;min-height:56px;padding:6px 2px;border-radius:12px;position:relative}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mute);font-size:14px;font-weight:var(--peso-m);line-height:1.1;min-height:56px;padding:6px 2px;border-radius:12px;position:relative}
 nav button svg{width:24px;height:24px;flex:none}
 nav button:hover{color:var(--ink)}
 nav button.on{color:var(--acc)}
@@ -342,7 +346,7 @@ nav button.solo-ancho{display:none}
 .fab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;background:var(--acc)!important;color:var(--acc-ink)!important;border-radius:var(--r2)!important;height:58px;min-height:58px!important;margin:0 4px;font-weight:var(--peso-m);box-shadow:0 2px 8px rgba(50,80,65,.25)}
 .fab svg{width:26px;height:26px}
 .fab:hover{background:var(--acc-hov)!important}
-.fab small{display:block;font-size:12px;font-weight:var(--peso-m)}
+.fab small{display:block;font-size:14px;font-weight:var(--peso-m)}
 .fab .ic{width:auto;height:auto;background:none!important}
 /* contadores: número (pedidos nuevos) o punto (falta stock) */
 .pin{position:absolute;top:2px;left:50%;margin-left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:var(--peso-f);line-height:18px;text-align:center;padding:0 5px;box-shadow:0 0 0 2px var(--surf)}
@@ -354,10 +358,17 @@ nav button.solo-ancho{display:none}
 .capa[hidden]{display:none}
 @keyframes velo{from{opacity:0}to{opacity:1}}
 @keyframes subir{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
-.hoja{width:100%;max-width:var(--col);margin:0 auto;background:var(--hoja);border-radius:var(--r3) var(--r3) 0 0;padding:var(--s2) max(var(--gutter),env(safe-area-inset-left,0px)) calc(var(--s4) + env(safe-area-inset-bottom,0px));max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;box-shadow:0 -1px 0 var(--line),0 -10px 30px rgba(40,32,20,.10);animation:subir var(--t-med) var(--curva)}
+/* la hoja tiene tres partes: cabeza fija (pestañas), cuerpo con scroll y pie fijo (cobrar):
+   lo que no entra se desliza por debajo de la cabeza, nunca queda cortado contra el borde */
+.hoja{--hg:max(var(--gutter),env(safe-area-inset-left,0px));width:100%;max-width:var(--col);margin:0 auto;background:var(--hoja);border-radius:var(--r3) var(--r3) 0 0;padding:0;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -1px 0 var(--line),0 -10px 30px rgba(40,32,20,.10);animation:subir var(--t-med) var(--curva)}
+.hoja-cab{flex:none;padding:var(--s2) var(--hg) 0}
+.hoja-cab .tabs{margin-bottom:var(--s3)}
+.hoja-cuerpo{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--s1) var(--hg) calc(var(--s4) + env(safe-area-inset-bottom,0px));border-top:1px solid transparent}
+.hoja-cuerpo.corrido{border-top-color:var(--line)}
+.hoja-cuerpo:has(+.pie-hoja){padding-bottom:var(--s3)}
 .agarre{width:40px;height:5px;border-radius:5px;background:var(--line2);margin:var(--s1) auto var(--s3)}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--surf2);border-radius:var(--r1);padding:4px;margin-bottom:var(--s4);box-shadow:inset 0 0 0 1px var(--line)}
-.tabs button{border-radius:9px;min-height:44px;padding:8px;font-weight:var(--peso-m);background:none;border:0;color:var(--mute)}
+.tabs button{border-radius:9px;min-height:var(--toque);padding:8px;font-weight:var(--peso-m);background:none;border:0;color:var(--mute)}
 .tabs button.on{background:var(--surf);color:var(--ink);box-shadow:var(--sombra2),inset 0 0 0 1px var(--line)}
 .tecla{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);margin-top:var(--s3)}
 .tecla button{background:var(--surf);border:0;border-radius:var(--r1);min-height:60px;padding:12px 0;font-size:24px;font-weight:var(--peso-m);font-variant-numeric:tabular-nums;box-shadow:var(--sombra),inset 0 0 0 1px var(--line)}
@@ -365,36 +376,44 @@ nav button.solo-ancho{display:none}
 .tecla button:active{background:var(--acc-soft)}
 .visor{padding:var(--s2) var(--s1);text-align:right;font-size:44px;font-weight:var(--peso-f);letter-spacing:-.02em;line-height:1.15;border-bottom:1px solid var(--line)}
 h3.tit{font-size:var(--t-l);font-weight:var(--peso-f);margin:var(--s1) 0 var(--s1);letter-spacing:-.01em}
-.hoja .volver{padding-top:0}
-.carril{display:flex;gap:var(--s2);overflow-x:auto;margin:0 calc(-1 * var(--gutter));padding:2px var(--gutter) var(--s1);scrollbar-width:none;scroll-snap-type:x proximity}
+.hoja .volver{min-height:var(--toque);padding:0 var(--s4) 0 var(--s3);margin:var(--s1) 0 var(--s2);border-radius:999px;box-shadow:inset 0 0 0 1px var(--ctl);color:var(--ink);background:var(--surf)}
+.carril{display:flex;gap:var(--s2);overflow-x:auto;margin:0 calc(-1 * var(--hg,var(--gutter)));padding:2px var(--hg,var(--gutter)) var(--s1);scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding-inline:var(--hg,var(--gutter))}
 .carril::-webkit-scrollbar{display:none}
 .carril .chip{flex:none;scroll-snap-align:start}
 .productos{margin-top:var(--s3)}
 .hoja h2{margin-top:var(--s5)}
-.pie-hoja{position:sticky;bottom:calc(-1 * var(--s4) - env(safe-area-inset-bottom,0px));z-index:2;background:var(--hoja);margin:var(--s4) calc(-1 * var(--gutter)) calc(-1 * var(--s4) - env(safe-area-inset-bottom,0px));padding:var(--s3) var(--gutter) calc(var(--s4) + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
+.pie-hoja{flex:none;z-index:2;background:var(--hoja);margin:0;padding:var(--s3) var(--hg) calc(var(--s3) + env(safe-area-inset-bottom,0px));box-shadow:0 -1px 0 var(--line)}
 .pie-hoja .btn{margin-top:var(--s3)}
 .pie-hoja>.btn:first-child{margin-top:0}
 .pie-hoja.rapida{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
 .pie-hoja.rapida .btn{margin-top:0}
 .rapida-btn{margin-top:0;margin-bottom:var(--s3);min-height:52px}
 .con-x{display:flex;align-items:center;gap:var(--s2)}
-.x{position:relative;width:36px;height:36px;border-radius:50%;border:0;background:var(--surf2);color:var(--mute);font-size:18px;line-height:1;display:grid;place-items:center}
+.x{position:relative;width:var(--toque);height:var(--toque);flex:none;border-radius:50%;border:0;background:var(--surf2);color:var(--mute);font-size:18px;line-height:1;display:grid;place-items:center}
 .x:hover{background:var(--bad-bg);color:var(--bad-t)}
 /* vuelto */
-.vuelto{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-top:var(--s3);font-size:var(--t-s);color:var(--mute)}
-.vuelto .chip{min-height:40px;padding:6px 14px}
-.vuelto b{margin-left:auto;color:var(--ink);font-size:var(--t-m);font-weight:var(--peso-f)}
+.vuelto{margin-top:var(--s3);font-size:var(--t-s);color:var(--mute)}
+.vuelto .cab-v{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);margin-bottom:var(--s2)}
+.vuelto .grid3 .chip{min-height:var(--toque);padding:6px 4px;border-radius:var(--r1)}
+.vuelto b{color:var(--ink);font-size:var(--t-m);font-weight:var(--peso-f)}
+/* gustos: orden fijo, fila de los más pedidos arriba, elegido con ✓ además del color */
+.gustos{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.gustos-top{margin-bottom:var(--s4);padding-bottom:var(--s4);border-bottom:1px solid var(--line)}
+.sub-h{font-size:var(--t-s);font-weight:var(--peso-m);color:var(--mute);margin:0 0 var(--s2)}
+.chip.gusto.on:before{content:"✓";font-weight:var(--peso-f)}
+.chip .etq{font-size:var(--t-xs);font-weight:var(--peso-m);color:var(--warn-t);background:var(--warn-bg);border-radius:999px;padding:0 8px;line-height:1.6}
+.chip.on .etq{background:var(--acc-ink);color:var(--acc)}
 
 /* ---------- avisos y toast ---------- */
 #avisos:empty{display:none}
 .aviso{display:flex;align-items:center;gap:var(--s3);background:var(--surf);box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--r1);color:var(--ink);padding:var(--s2) var(--s2) var(--s2) var(--s4);font-size:var(--t-s);margin-bottom:var(--s2);line-height:1.45}
 .aviso:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--info)}
 .aviso>span{flex:1;min-width:0;padding:var(--s1) 0}
-.aviso button{flex:none;align-self:center;background:none;color:var(--acc);border:0;min-height:44px;padding:var(--s2) var(--s3);border-radius:8px;font-weight:var(--peso-f);font-size:var(--t-s)}
+.aviso button{flex:none;align-self:center;background:none;color:var(--acc);border:0;min-height:var(--toque);padding:var(--s2) var(--s3);border-radius:8px;font-weight:var(--peso-f);font-size:var(--t-s)}
 .aviso button:hover{background:var(--acc-soft)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);z-index:50;background:var(--ink);color:var(--bg);border-radius:var(--r1);padding:12px 16px;font-size:var(--t-s);display:flex;align-items:center;gap:var(--s4);opacity:0;pointer-events:none;transition:opacity var(--t-med) ease,transform var(--t-med) var(--curva);max-width:min(calc(100vw - 32px),480px);box-shadow:0 8px 24px rgba(30,25,15,.22)}
 .toast.ver{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.toast button{background:none;color:var(--bg);text-decoration:underline;text-underline-offset:3px;border:0;min-height:40px;padding:var(--s1) 0;font-weight:var(--peso-f);font-size:var(--t-s);flex:none}
+.toast button{background:none;color:var(--bg);text-decoration:underline;text-underline-offset:3px;border:0;min-height:var(--toque);min-width:var(--toque);padding:var(--s1) var(--s2);margin:-8px -8px -8px 0;font-weight:var(--peso-f);font-size:var(--t-s);flex:none}
 /* con una hoja abierta, los avisos van arriba para no tapar lo que se está eligiendo */
 .capa:not([hidden])~.toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-10px)}
 .capa:not([hidden])~.toast.ver{transform:translate(-50%,0)}
@@ -403,7 +422,7 @@ h3.tit{font-size:var(--t-l);font-weight:var(--peso-f);margin:var(--s1) 0 var(--s
 .card.ficha{margin-bottom:var(--s3)}
 .eti{display:block;font-size:var(--t-xs);color:var(--mute)}
 .card.viaje .eti,.card.viaje.encurso .eti{color:var(--mute)}
-.gps{font-size:12px;color:var(--ok-t);margin-left:6px}
+.gps{font-size:var(--t-xs);color:var(--ok-t);margin-left:6px}
 .gps.apagado{color:var(--mute)}
 .card.ojo{background:var(--warn-bg);box-shadow:none}
 .card.ojo b{color:var(--warn-t)}
@@ -412,7 +431,7 @@ h3.tit{font-size:var(--t-l);font-weight:var(--peso-f);margin:var(--s1) 0 var(--s
 .dia{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);color:var(--mute);font-size:var(--t-s)}
 .dia span{min-width:44px}
 .flechas{display:flex;gap:var(--s2)}
-.flecha{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink);font:400 26px/1 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:0 0 3px}
+.flecha{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl);color:var(--ink);font:400 26px/1 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:0 0 3px}
 .flecha:hover:not([disabled]){background:var(--surf2)}
 .flecha[disabled]{opacity:.35;cursor:default}
 .dia .flecha:first-child{order:0}.dia span{order:1}.dia .flecha:last-child{order:2}
@@ -475,7 +494,7 @@ details.mas.compacto{margin-top:var(--s1)}
 li.stk .ls b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stk .acc{flex-basis:100%;display:flex;gap:6px;align-items:center;margin-top:var(--s2)}
 .stock-sn{flex:none;flex-wrap:nowrap;gap:3px;margin:0;padding:3px}
-.stock-sn .chip{flex:none;min-width:0;min-height:42px;white-space:nowrap;padding:8px 14px}
+.stock-sn .chip{flex:none;min-width:0;min-height:var(--toque);white-space:nowrap;padding:8px 14px}
 .stock-sn .chip.on{background:var(--ok-bg);color:var(--ok-t);box-shadow:none}
 .stock-sn .chip.on.no{background:var(--bad-bg);color:var(--bad-t)}
 /* áreas táctiles: los botones chicos agrandan su zona sin cambiar de tamaño */
@@ -501,15 +520,78 @@ code{background:var(--surf2);border-radius:6px;padding:1px 6px;font-size:var(--t
 svg{display:block;max-width:100%}
 textarea{min-height:120px;line-height:1.45}
 
+/* ---------- Inicio: un solo foco ----------
+   Celular: lo vendido y la caja arriba, después los avisos, las transferencias y el turno.
+   Tablet y ancho: zonas fijas → [día | caja] / [avisos a lo ancho] / [turno | transferencias]. */
+.hoy{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);grid-template-areas:"dia" "caja" "avisos" "transf" "turno"}
+.hoy>*,.hoy>section.card,.hoy>.card+.card{margin:0;min-width:0}
+.hoy>.z-dia{grid-area:dia}.hoy>.z-caja{grid-area:caja}.hoy>.z-avisos{grid-area:avisos}.hoy>.z-transf{grid-area:transf}.hoy>.z-turno{grid-area:turno}
+.hoy>.z-detalle{grid-column:1/-1}
+.z-avisos,.z-transf,.z-turno{display:grid;gap:var(--s2);align-content:start}
+.z-avisos>*,.z-transf>*,.z-turno>*{margin:0!important}
+.z-avisos:empty,.z-transf:empty,.z-turno:empty{display:none}
+.z-dia.card,.z-caja.card{display:flex;flex-direction:column;justify-content:center}
+.z-dia .lab,.z-caja .lab{display:block;color:var(--mute);font-size:var(--t-s)}
+.z-dia .big{font-size:var(--t-xl);font-weight:var(--peso-f);line-height:1.08;margin:var(--s1) 0;letter-spacing:-.02em}
+.z-dia .sub{display:block;color:var(--mute);font-size:var(--t-s)}
+.z-dia.vacio-dia .big{font-size:var(--t-l);line-height:1.25;margin:0 0 var(--s1)}
+.z-dia .btn{margin-top:var(--s3)}
+.z-caja{text-align:left}
+.z-caja .monto{display:block;font-size:var(--t-l);font-weight:var(--peso-f);color:var(--ink);margin:2px 0 0}
+.z-caja .pie-caja{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);margin-top:var(--s2);color:var(--mute);font-size:var(--t-s)}
+.z-caja .pie-caja .ir{color:var(--ink);font-weight:var(--peso-m);white-space:nowrap}
+.z-avisos .card.fila-accion{background:var(--warn-bg);box-shadow:none}
+.z-avisos .card.fila-accion b{color:var(--warn-t)}
+.z-avisos .card.fila-accion small{color:var(--warn-t)}
+.z-avisos .urgente{margin:0}
+.z-detalle details.mas{margin-top:var(--s2)}
+@media (min-width:600px){
+  .hoy{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"dia caja" "avisos avisos" "turno transf";gap:var(--s4)}
+  .hoy.sin-transf{grid-template-areas:"dia caja" "avisos avisos" "turno turno"}
+  .hoy.sin-turno{grid-template-areas:"dia caja" "avisos avisos" "transf transf"}
+}
+/* transferencias: pendiente = botón "Ya llegó"; confirmada = etiqueta "Llegó" */
+.card.transf .estado{margin-bottom:2px}
+.list li .acc-tr{display:flex;align-items:center;gap:var(--s1);flex:none}
+/* pedidos: estado como etiqueta, forma de pago con .seg y un solo botón principal */
+.cab-ped .ls .estado{margin-top:var(--s1)}
+.cobro-ped{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--line)}
+.cobro-ped>span{display:block;color:var(--mute);font-size:var(--t-xs);margin-bottom:var(--s2)}
+/* Más: secciones */
+.mas-sec{margin-top:var(--s5)}
+.mas-sec:first-of-type{margin-top:var(--s3)}
+.mas-sec>h2{margin:0 0 var(--s2)}
+/* historial: flecha que gira al abrir */
+.turno .cab .giro{color:var(--faint);font-size:22px;line-height:1;transition:transform var(--t-med) var(--curva);flex:none}
+.turno .cab[aria-expanded="true"] .giro{transform:rotate(90deg)}
+.turno .cab .der{display:flex;align-items:center;gap:var(--s2);flex:none}
+/* sin señal: una sola pastilla */
+.est b.pa{gap:6px}
+
 /* =====================================================================
-   TABLET (600–899): misma barra abajo, todo un poco más amplio
+   TABLET (600–899): riel lateral de íconos con nombre (sin barra abajo)
    ===================================================================== */
 @media (min-width:600px){
   :root{--col:720px;--gutter:28px}
   .grilla{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid2.productos{grid-template-columns:repeat(3,minmax(0,1fr))}
-  nav .in{max-width:640px}
   .hoja{border-radius:var(--r3) var(--r3) 0 0}
+}
+@media (min-width:600px) and (max-width:899.98px){
+  body{padding-left:var(--riel-w)}
+  main{padding-bottom:var(--s7)}
+  nav{top:0;right:auto;bottom:0;width:var(--riel-w);border-top:0;border-right:1px solid var(--line);background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none;padding:calc(var(--s3) + env(safe-area-inset-top,0px)) 0 var(--s3);overflow-y:auto;scrollbar-width:none}
+  nav .in{display:flex;flex-direction:column;align-items:stretch;gap:2px;max-width:none;margin:0;padding:0 4px}
+  /* 14 px: "Proveedores" mide 88 px y entra entero en los 92 px del botón; "Cierre del día" va en dos renglones */
+  nav button,nav button.solo-ancho{display:flex;order:var(--o,5);min-height:64px;padding:6px 2px;font-size:14px;line-height:1.15;text-align:center}
+  nav .lbl{overflow-wrap:normal;hyphens:none}
+  nav .ic{width:48px;height:30px}
+  nav .sep{display:block;order:var(--o,5);height:1px;background:var(--line);margin:var(--s1) var(--s3)}
+  .fab{order:0;height:64px;min-height:64px!important;margin:0 4px var(--s2)}
+  .pin{margin-left:6px}
+  .toast{bottom:var(--s5);left:calc(50% + var(--riel-w) / 2)}
+  body.escribiendo nav{display:block}
+  #pinM{display:none!important}
 }
 
 /* =====================================================================
@@ -544,8 +626,9 @@ textarea{min-height:120px;line-height:1.45}
   .pin.punto{margin:0 4px 0 auto}
   /* hoja: ventana centrada */
   .capa{align-items:center;justify-content:center;padding:var(--s5)}
-  .hoja{max-width:680px;border-radius:var(--r3);max-height:min(88vh,920px);padding:var(--s2) var(--s6) var(--s5);box-shadow:0 24px 60px rgba(40,32,20,.22);--gutter:var(--s6)}
-  .pie-hoja{bottom:calc(-1 * var(--s5));margin-bottom:calc(-1 * var(--s5));padding-bottom:var(--s5);border-radius:0 0 var(--r3) var(--r3)}
+  .hoja{max-width:680px;border-radius:var(--r3);max-height:min(88vh,920px);box-shadow:0 24px 60px rgba(40,32,20,.22);--hg:var(--s6)}
+  .hoja .carril{margin-inline:0;padding-inline:0;scroll-padding-inline:0}
+  .pie-hoja{padding-bottom:var(--s5);border-radius:0 0 var(--r3) var(--r3)}
   .agarre{visibility:hidden;height:2px}
   .toast{bottom:var(--s5);left:calc(50% + var(--nav-w) / 2)}
   /* contenido ancho */
@@ -565,6 +648,7 @@ textarea{min-height:120px;line-height:1.45}
   details.mas>.cuerpo{max-width:none}
   #app>.btn:not(.ghost){max-width:420px}
   #pinM{display:none!important}
+  body.escribiendo nav{display:flex}
 }
 @media (min-width:1280px){
   :root{--nav-w:264px}
@@ -636,7 +720,9 @@ const diaDe = ts => { const d = new Date(ts); return d.getFullYear()+"-"+pad(d.g
 const HOY = () => diaDe(Date.now() - CORTE_HORAS * 3600000);
 const correrDia = (dia, n) => { const [a,m,d] = dia.split("-").map(Number); const x = new Date(a, m-1, d+n); return diaDe(x); };
 const lindo = dia => { const [a,m,d] = dia.split("-").map(Number); const x = new Date(a, m-1, d);
-  return ["dom","lun","mar","mié","jue","vie","sáb"][x.getDay()] + " " + d + "/" + m; };
+  return ["dom","lun","mar","mié","jue","vie","sáb"][x.getDay()] + " " + pad(d) + "/" + pad(m); };
+// Encabezados de historial, impresiones y planillas: "03/12/2026".
+const fechaLarga = dia => dia.slice(8, 10) + "/" + dia.slice(5, 7) + "/" + dia.slice(0, 4);
 const hora = ts => new Date(ts).toLocaleTimeString("es-AR", { hour:"2-digit", minute:"2-digit", hour12:false });
 
 /* ---------- plata ---------- */
@@ -753,9 +839,10 @@ const NO_ESCUCHAR = new Set(MODS.flatMap(m => Object.entries(m.cols || {}).filte
 const SOLO_DUENO = new Set(MODS.flatMap(m => Object.entries(m.cols || {}).filter(([c, o]) => o && o.soloDueno).map(([c]) => c)));
 
 function depositoFirestore(auth, bd) {
-  let pend = 0;
+  // Lo que falta subir, por colección (ventas, gastos, fichajes…): el total es la suma.
+  const pend = {};
   return {
-    modo: "cloud", enVivo: false, get pendientes() { return pend; },
+    modo: "cloud", enVivo: false, get pendientes() { return Object.values(pend).reduce((a, b) => a + b, 0); },
     async iniciar() {
       try { await bd.enablePersistence({ synchronizeTabs: true }); }
       catch (e) { setTimeout(() => aviso("En este navegador, lo que cargues sin señal se pierde si cerrás la app. Antes de cerrarla, esperá a tener señal."), 1500); }
@@ -765,7 +852,7 @@ function depositoFirestore(auth, bd) {
       if (VENTANA[col]) q = q.where("dia", ">=", correrDia(HOY(), -VENTANA[col]));
       return q.onSnapshot({ includeMetadataChanges: true }, s => {
         this.enVivo = !s.metadata.fromCache;
-        if (col === "ventas") pend = s.docs.filter(d => d.metadata.hasPendingWrites).length;
+        pend[col] = s.docs.filter(d => d.metadata.hasPendingWrites).length;
         cb(s.docs.map(d => ({ ...d.data(), id: d.id })));
       }, e => { if (e && e.code === "permission-denied") aviso("Falta publicar las reglas de seguridad: mirá PASOS-NUBE.md, paso 4."); });
     },
@@ -1070,7 +1157,8 @@ const adentro = () => FI.filter(f => !f.salida).sort((a, b) => a.entrada - b.ent
 const trabajado = f => (f.salida || Date.now()) - f.entrada;
 const reloj = ms => {
   const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60);
-  return h ? h + " h " + pad(m % 60) + " min" : m + " min";
+  // Espacio que no corta (U+00A0) entre número y unidad: "5 h 20 min" nunca se parte en dos renglones.
+  return h ? h + "\u00a0h " + pad(m % 60) + "\u00a0min" : m + "\u00a0min";
 };
 const lunesDe = d => { const [a, m, dd] = d.split("-").map(Number); const x = new Date(a, m - 1, dd);
   return correrDia(d, -((x.getDay() + 6) % 7)); };
@@ -1139,6 +1227,11 @@ function tarjetaTurno() {
       <small>${mias.length} venta${mias.length > 1 ? "s" : ""}${pagos.map(([p, m]) => " · " + p.toLowerCase() + " " + $$(m)).join("")}</small></div>
     <b class="tnum monto">${$$(suma(mias, "total"))}</b></button>`;
 }
+// El bloque de Inicio de un módulo en particular (stock, turno…). Si falla, no se muestra y queda en la consola.
+function hoyDe(nombre) {
+  const m = MODS.find(x => x.nombre === nombre && x.hoy); if (!m) return "";
+  try { return m.hoy() || ""; } catch (e) { console.error(nombre, e); return ""; }
+}
 function vHoy() {
   const r = resumen(dia), hoyEs = dia === HOY(), cr = criticos(), ci = cierreDe(dia);
   const porHora = {};
@@ -1154,32 +1247,55 @@ function vHoy() {
   const nvs = nuevos();
   const nV = r.v.length + " venta" + (r.v.length === 1 ? "" : "s");
   const sinPrecio = P.filter(p => !p.precio && !p.gratis).length;
+  const conStock = MODS.some(m => m.nombre === "stock" && m.hoy), conTurno = MODS.some(m => m.nombre === "turno" && m.hoy);
+
+  // 1) lo vendido (o el Inicio vacío) y la caja
+  const zDia = verGanancia() ? `<section class="card z-dia">
+      <span class="lab">Ganancia ${hoyEs ? "de hoy" : "del día"}</span>
+      <div class="big tnum ${r.ganancia < 0 ? "neg" : ""}">${$$(r.ganancia)}</div>
+      <span class="sub">${nV} · vendiste ${$$(r.ventas)}</span></section>`
+    : r.v.length ? `<section class="card z-dia">
+      <span class="lab">Vendido ${hoyEs ? "hoy" : "ese día"}</span>
+      <div class="big tnum">${$$(r.ventas)}</div>
+      <span class="sub">${nV}</span></section>`
+    : `<section class="card z-dia vacio-dia">
+      <span class="lab">Vendido ${hoyEs ? "hoy" : "ese día"}</span>
+      <div class="big">${hoyEs ? "Todavía no vendiste hoy" : "No hubo ventas ese día"}</div>
+      ${hoyEs && puedeVender() ? `<button class="btn" onclick="abrirHoja('venta')">Vender</button>` : ""}</section>`;
+  const zCaja = ci ? `<button class="card z-caja" onclick="ir('cerrar')">
+      <span class="lab">Caja del día</span>
+      <b class="monto tnum ${ci.dif < 0 ? "neg" : ""}">${ci.dif === 0 ? "Cuadró" : signo(ci.dif)}</b>
+      <span class="pie-caja"><span>${ci.nota ? esc(ci.nota) : "Cerrada a las " + hora(ci.ts)}</span><span class="ir">Ver ›</span></span></button>`
+    : `<button class="card z-caja" onclick="ir('cerrar')">
+      <span class="lab">Debería haber en caja</span>
+      <b class="monto tnum">${$$(efectivoEsperado(dia))}</b>
+      <span class="pie-caja"><span>en efectivo</span><span class="ir">Cierre del día ›</span></span></button>`;
+
+  // 2) avisos a lo ancho: pedidos nuevos, stock, menú sin precios
+  const zAvisos = [
+    nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
+      ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : "",
+    conStock ? hoyDe("stock") : cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : "",
+    esDueno() && (!P.length || sinPrecio) ? `<div class="card fila-accion">
+      <div><b>${!P.length ? "Falta cargar el menú" : sinPrecio + " producto" + (sinPrecio > 1 ? "s" : "") + " sin precio"}</b>
+        <small>${!P.length ? "Con el menú cargado, vender es un toque." : (sinPrecio > 1 ? "Los clientes no los ven" : "Los clientes no lo ven") + " en el link de pedidos."}</small></div>
+      ${!P.length ? `<button class="chip" onclick="sembrar()">Cargar</button>` : `<button class="chip" onclick="ir('prod')">Poner precios</button>`}</div>` : "",
+  ].join("").trim();
+
+  // 3) turno (lo arma m-turno.js) y transferencias esperando
+  const otros = MODS.filter(m => m.hoy && !["stock", "turno"].includes(m.nombre)).map(m => hoyDe(m.nombre)).join("");
+  const zTurno = ((conTurno ? hoyDe("turno") : tarjetaFichaje()) + otros + tarjetaViaje() + (hoyEs && puedeVender() ? tarjetaTurno() : "")).trim();
+  const zTransf = (hoyEs ? tarjetaTransferencias() : "").trim();
+
   return `<div class="tit-accion"><h2>${hoyEs ? "Hoy" : lindo(dia)}</h2>
     <div class="flechas"><button class="flecha" onclick="moverDia(-1)" aria-label="Día anterior">‹</button>
       <button class="flecha" onclick="moverDia(1)" ${hoyEs ? "disabled" : ""} aria-label="Día siguiente">›</button></div></div>
-  ${nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
-      ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : ""}
-  ${!MODS.some(m => m.nombre === "stock" && m.hoy) && cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
-  <div class="grilla">${MODS.some(m => m.nombre === "turno" && m.hoy) ? "" : tarjetaFichaje()}${deMods("hoy").join("")}${tarjetaViaje()}${hoyEs ? tarjetaTransferencias() : ""}</div>
-
-  ${!verGanancia() ? `<div class="hero">
-    <span class="lab">Vendido ${hoyEs ? "hoy" : "ese día"}</span>
-    <div class="big tnum">${$$(r.ventas)}</div>
-    <span class="sub">${nV}</span>
-  </div>` : `<div class="hero">
-    <span class="lab">Ganancia ${hoyEs ? "de hoy" : "del día"}</span>
-    <div class="big tnum ${r.ganancia < 0 ? "neg" : ""}">${$$(r.ganancia)}</div>
-    <span class="sub">${nV} · vendiste ${$$(r.ventas)}</span>
-  </div>`}
-
-  ${hoyEs && puedeVender() ? tarjetaTurno() : ""}
-
-  ${esDueno() && (!P.length || sinPrecio) ? `<div class="card fila-accion">
-    <div><b>${!P.length ? "Falta cargar el menú" : sinPrecio + " producto" + (sinPrecio > 1 ? "s" : "") + " sin precio"}</b>
-      <small>${!P.length ? "Con el menú cargado, vender es un toque." : (sinPrecio > 1 ? "Los clientes no los ven" : "Los clientes no lo ven") + " en el link de pedidos."}</small></div>
-    ${!P.length ? `<button class="chip" onclick="sembrar()">Cargar</button>` : `<button class="chip" onclick="ir('prod')">Poner precios</button>`}</div>` : ""}
-
-  <details class="mas"${r.v.length ? "" : ""}>
+  <div class="hoy${zTransf ? "" : " sin-transf"}${zTurno ? "" : " sin-turno"}">
+    ${zDia}${zCaja}
+    <div class="z-avisos">${zAvisos}</div>
+    <div class="z-transf">${zTransf}</div>
+    <div class="z-turno">${zTurno}</div>
+    ${r.v.length || verGanancia() ? `<div class="z-detalle"><details class="mas">
     <summary>Ver detalle del día</summary>
     <div class="cuerpo">
       ${verGanancia() ? `<ul class="list">
@@ -1195,15 +1311,8 @@ function vHoy() {
       <h2>Ventas por hora</h2>
       <div class="card">${barras(serie, { color: "var(--ink)" })}</div>
     </div>
-  </details>
-
-  <h2>Caja</h2>
-  ${ci ? `<button class="card fila-accion" onclick="ir('cerrar')">
-      <div><b>Día cerrado a las ${hora(ci.ts)}</b><small>${ci.nota ? esc(ci.nota) : "Tocá para ver el detalle"}</small></div>
-      <b class="tnum ${ci.dif < 0 ? "neg" : ""}">${ci.dif === 0 ? "Cuadró" : signo(ci.dif)}</b></button>`
-    : `<button class="card fila-accion" onclick="ir('cerrar')">
-      <div><b>Debería haber ${$$(efectivoEsperado(dia))}</b><small>en efectivo</small></div>
-      <span class="chip">Cerrar caja</span></button>`}`;
+  </details></div>` : ""}
+  </div>`;
 }
 
 function tarjetaFichaje() {
@@ -1214,7 +1323,7 @@ function tarjetaFichaje() {
       <button class="chip" onclick="cerrarOlvidado('${viejo.id}')">Marcar</button></div>`;
   const f = miFichaje();
   if (!f) return `<div class="card ficha">
-      <b>Hola ${esc(quien)}</b>
+      <b>Hola ${esc(nomCorto(quien))}</b>
       <p class="hint">Marcá que llegaste para empezar a contar tus horas.</p>
       <button class="btn" onclick="fichar()">Llegué</button>
     </div>`;
@@ -1252,7 +1361,7 @@ function listaViajes(persona, cual) {
   const lista = VJ.filter(v => v.dia === cual && (!persona || v.persona === persona)).sort((a, b) => b.salida - a.salida);
   if (!lista.length) return `<p class="vacio">Sin viajes ese día.</p>`;
   return `<ul class="list">${lista.map(v => `
-    <li><div class="ls"><b>${esc(v.persona)}</b>
+    <li><div class="ls"><b>${esc(nomCorto(v.persona))}</b>
       <small>${hora(v.salida)} → ${v.llegada ? hora(v.llegada) : "todavía en la calle"}</small>
       ${!v.puntos || v.puntos.length < 3 ? `<small>distancia en línea recta</small>` : ""}</div>
     <div class="r con-x"><div><b class="tnum">${km(metrosDe(v))}</b><small>${reloj((v.llegada || Date.now()) - v.salida)}</small></div>
@@ -1273,6 +1382,12 @@ function vJornada() {
 
 const ESTADOS = { nuevo: "Entró recién", haciendo: "Lo están preparando", listo: "Listo para entregar",
   encamino: "En camino con el cadete", rendir: "Entregado por el cadete · falta rendir" };
+// Etiqueta corta del estado de un pedido: [clase de .estado, texto].
+const ESTADO_PED = { nuevo: ["pendiente", "Nuevo"], haciendo: ["pendiente", "Preparando"], listo: ["confirmado", "Listo"],
+  encamino: ["pendiente", "En camino"], rendir: ["poco", "Falta rendir"] };
+const etiquetaPedido = e => { const x = ESTADO_PED[e] || ["pendiente", e || ""]; return `<span class="estado ${x[0]}">${esc(x[1])}</span>`; };
+// Forma de pago elegida en cada pedido antes de cobrarlo (Efectivo por defecto). No se guarda.
+const pagoPed = {};
 // Solo los de los últimos días: uno abandonado hace mucho no queda colgado para siempre
 // (con margen por si el reloj del celular del cliente estaba corrido).
 const pendientes = () => PD.filter(p => p.estado !== "entregado" && p.estado !== "cancelado" && p.dia >= correrDia(HOY(), -2))
@@ -1326,7 +1441,8 @@ function vPedidos() {
     <div class="card pedido${p.estado === "nuevo" ? " nuevo" : ""}">
       <div class="cab-ped">
         <div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b>
-          <small>${esc(ESTADOS[p.estado] || p.estado)} · ${hora(p.ts)}</small></div>
+          <small>${hora(p.ts)} · ${p.entrega === "lleva" ? "para llevar" : "lo pasa a buscar"}</small>
+          ${etiquetaPedido(p.estado)}</div>
         <b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b>
         ${menu([
           p.estado === "nuevo" && ["Lo preparo", `estadoPedido('${p.id}','haciendo')`],
@@ -1335,7 +1451,7 @@ function vPedidos() {
         ])}
       </div>
       <p class="det">${esc((p.items || []).map(i => i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : "")).join("; "))}</p>
-      <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) : "Lo pasa a buscar"} · ${esc(p.telefono)}</p>
+      <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) + " · " : ""}${esc(p.telefono)}</p>
       ${accionesPedido(p)}
     </div>`).join("")
     : `<p class="vacio">No hay pedidos esperando. Cuando entre uno, aparece acá solo.</p>`}
@@ -1361,15 +1477,17 @@ const estadoPedido = (id, e) => D.guardar("pedidos", id, { estado: e }).catch(fa
 /* Delivery: el pedido sale con el cadete, él marca cómo le pagaron al entregarlo, y la venta
    entra a la caja recién cuando vuelve y rinde la plata (así el cierre del turno no da faltante). */
 function accionesPedido(p) {
-  const cobrarAca = `<div class="cobro"><span>${p.entrega === "lleva" ? "O entregado y cobrado acá" : "Entregado y cobrado"}</span>
-    ${PAGOS.map(f => `<button class="chip ok" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${f}')">${f}</button>`).join("")}</div>`;
-  const total = $$(suma(itemsDelLocal(p), "p"));
-  if (p.estado === "rendir") return `<div class="cobro"><span>El cadete lo entregó y cobró por ${esc((p.pago || "Efectivo").toLowerCase())}</span>
-    <button class="chip ok ancho" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${p.pago || "Efectivo"}')">Recibí ${total}</button></div>`;
-  if (p.entrega !== "lleva") return cobrarAca;
+  const total = $$(suma(itemsDelLocal(p), "p")), fp = pagoPed[p.id] || "Efectivo";
+  // Un solo botón lleno por tarjeta: si el pedido sale con el cadete, cobrar acá queda como botón de borde.
+  const cobrarAca = principal => `<div class="cobro-ped"><span>${p.entrega === "lleva" ? "Si lo entregan ustedes, ¿cómo pagó?" : "¿Cómo pagó?"}</span>
+    <div class="seg">${PAGOS.map(f => `<button class="chip${f === fp ? " on" : ""}" aria-pressed="${f === fp}" onclick="pagoPed['${p.id}']='${f}';pintar()">${f}</button>`).join("")}</div>
+    <button class="btn${principal ? "" : " ghost"}" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${fp}')">Entregado · cobrar ${total}</button></div>`;
+  if (p.estado === "rendir") return `<div class="cobro-ped"><span>El cadete lo entregó y cobró por ${esc((p.pago || "Efectivo").toLowerCase())}</span>
+    <button class="btn" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${p.pago || "Efectivo"}')">Recibí ${total}</button></div>`;
+  if (p.entrega !== "lleva") return cobrarAca(true);
   if (p.estado === "encamino") return `<p class="det mute">En la calle con el cadete. Cuando vuelva, rinde ${total}.</p>`;
   return `<button class="btn" onclick="estadoPedido('${p.id}','encamino')">Sale con el cadete</button>
-    <details class="mas compacto"><summary>Lo entregamos nosotros</summary><div class="cuerpo">${cobrarAca}</div></details>`;
+    <details class="mas compacto"><summary>Lo entregamos nosotros</summary><div class="cuerpo">${cobrarAca(false)}</div></details>`;
 }
 // Pantalla del cadete: lo que tiene que llevar y lo que tiene que rendir.
 const ciudad = "San Miguel de Tucumán";
@@ -1434,7 +1552,7 @@ function vPersonal() {
   const conKm = personas.filter(n => kmEntre(n, mes) > 0);
   return `<h2>${esDueno() ? "Ahora en el local" : "Tu jornada"}</h2>
   ${dentro.length ? `<ul class="list">${dentro.map(f => `
-    <li><div class="ls con-punto"><span class="sem s-v"></span><div><b>${esc(f.persona)}</b><small>Entró ${hora(f.entrada)}</small></div></div>
+    <li><div class="ls con-punto"><span class="sem s-v"></span><div><b>${esc(nomCorto(f.persona))}</b><small>Entró ${hora(f.entrada)}</small></div></div>
     <div class="r con-x"><b class="tnum">${reloj(trabajado(f))}</b>
       ${esDueno() ? menu([["Marcar la salida ahora", `cerrarFichaje('${f.id}',Date.now())`]]) : ""}</div></li>`).join("")}</ul>`
     : `<p class="vacio">No hay nadie fichado en este momento.</p>`}
@@ -1442,7 +1560,7 @@ function vPersonal() {
   <h2>Horas trabajadas</h2>
   ${personas.length ? `<div class="scroll"><table>
     <tr><th>Persona</th><th class="n">Hoy</th><th class="n">Semana</th><th class="n">Mes</th></tr>
-    ${personas.map(n => `<tr><td>${esc(n)}</td>
+    ${personas.map(n => `<tr><td>${esc(nomCorto(n))}</td>
       <td class="n">${reloj(horasEntre(n, hoyD))}</td>
       <td class="n">${reloj(horasEntre(n, lun))}</td>
       <td class="n">${reloj(horasEntre(n, mes))}</td></tr>`).join("")}
@@ -1451,7 +1569,7 @@ function vPersonal() {
 
   ${conKm.length ? `<h2>Kilómetros recorridos</h2><div class="scroll"><table>
     <tr><th>Persona</th><th class="n">Hoy</th><th class="n">Semana</th><th class="n">Mes</th></tr>
-    ${conKm.map(n => `<tr><td>${esc(n)}</td><td class="n">${km(kmEntre(n, hoyD))}</td>
+    ${conKm.map(n => `<tr><td>${esc(nomCorto(n))}</td><td class="n">${km(kmEntre(n, hoyD))}</td>
       <td class="n">${km(kmEntre(n, lun))}</td><td class="n">${km(kmEntre(n, mes))}</td></tr>`).join("")}
   </table></div>
   <h2>Viajes de ${dia === HOY() ? "hoy" : lindo(dia)}</h2>${listaViajes(esDueno() ? null : quien, dia)}` : ""}
@@ -1459,7 +1577,7 @@ function vPersonal() {
   <h2>Jornadas de ${dia === HOY() ? "hoy" : lindo(dia)}</h2>
   ${FI.filter(f => f.dia === dia && (esDueno() || f.persona === quien)).length ? `<ul class="list">${FI.filter(f => f.dia === dia && (esDueno() || f.persona === quien))
     .sort((a, b) => b.entrada - a.entrada).map(f => `
-    <li><div class="ls"><b>${esc(f.persona)}</b><small>${hora(f.entrada)} → ${f.salida ? hora(f.salida) : "sin marcar la salida"}</small></div>
+    <li><div class="ls"><b>${esc(nomCorto(f.persona))}</b><small>${hora(f.entrada)} → ${f.salida ? hora(f.salida) : "sin marcar la salida"}</small></div>
     <div class="r con-x"><b class="tnum">${reloj(trabajado(f))}</b>
       ${esDueno() ? menu([
         !f.salida && ["Marcar la salida ahora", `cerrarFichaje('${f.id}',Date.now())`],
@@ -1497,16 +1615,16 @@ function vMov() {
   });
   const lista = [...grupos.values()].sort((a, b) => (a.desde || a.v[0].ts) - (b.desde || b.v[0].ts));
   const pagosDe = vs => pagosEn(vs).map(p => [p, suma(vs.filter(x => x.pago === p), "total")]).filter(x => x[1]);
-  return `<h2>Historial de ventas</h2>
+  return `<h2>Ventas del ${fechaLarga(dia)}</h2>
   ${selectorDia()}
   <h2>Por turno</h2>
   ${lista.length ? lista.map(g => {
     const abierto = turnoAbierto === g.k || lista.length === 1;
     return `<div class="card turno">
-      <button class="cab" onclick="turnoAbierto=${abierto && lista.length > 1 ? "null" : `'${g.k}'`};pintar()">
+      <button class="cab" aria-expanded="${abierto}" onclick="turnoAbierto=${abierto && lista.length > 1 ? "null" : `'${g.k}'`};pintar()">
         <div class="ls"><b>Turno de ${esc(nomCorto(g.quien))}</b>
-          <small>${g.desde ? hora(g.desde) + " a " + (g.hasta ? hora(g.hasta) : "ahora") : "sin marcar llegada"} · ${g.v.length} venta${g.v.length > 1 ? "s" : ""}</small></div>
-        <b class="tnum monto">${$$(suma(g.v, "total"))}</b>
+          <small>${g.desde ? hora(g.desde) + " a " + (g.hasta ? hora(g.hasta) : "ahora") : "Sin marcar llegada"} · ${g.v.length} venta${g.v.length > 1 ? "s" : ""}</small></div>
+        <span class="der"><b class="tnum monto">${$$(suma(g.v, "total"))}</b>${lista.length > 1 ? `<span class="giro" aria-hidden="true">›</span>` : ""}</span>
       </button>
       <div class="pagos">${pagosDe(g.v).map(([p, m]) => `<span>${p} <b class="tnum">${$$(m)}</b></span>`).join("")}
         ${cierreTurnoDe(g.k) ? (t => `<span>Caja: <b class="${t.dif === 0 ? "" : t.dif < 0 ? "neg" : "pos"}">${t.dif === 0 ? "cuadró" : signo(t.dif)}</b></span>`)(cierreTurnoDe(g.k)) : ""}</div>
@@ -1515,12 +1633,12 @@ function vMov() {
           <div class="q">${(v.items || []).map(lineaVenta).join("<br>") || "Venta"}${v.pedido ? ` <span class="sab">· pedido ${esc(v.pedido)}</span>` : ""}</div>
           <div class="r"><b class="tnum">${$$(v.total)}</b><small>${esc(v.pago || "")}</small></div>
           ${esDueno() || (v.por === quien && Date.now() - v.ts < 600000) ? menu([["Anular venta", `seguro('¿Anular esta venta? No se puede deshacer.',()=>anular('v','${v.id}'))`, true]]) : ""}</li>`).join("")}</ul>`
-        : `<p class="hint">Tocá para ver cada venta.</p>`}
+        : ""}
     </div>`;
   }).join("") : `<p class="vacio">No hubo ventas este día.</p>`}
   <h2>Gastos</h2>
   ${delDia(G, dia).length ? `<ul class="list">${delDia(G, dia).map(m => `
-    <li><div class="ls"><b>${esc(m.concepto)}</b><small>${hora(m.ts)} · ${esc(m.rubro || "Gasto")}${m.caja === false ? " · pagado aparte" : ""}${m.por ? " · " + esc(m.por) : ""}</small></div>
+    <li><div class="ls"><b>${esc(m.concepto)}</b><small>${hora(m.ts)} · ${esc(m.rubro || "Gasto")}${m.caja === false ? " · pagado aparte" : ""}${m.por ? " · " + esc(nomCorto(m.por)) : ""}</small></div>
       <div class="r con-x"><b class="tnum neg">−${$$(m.monto)}</b>
       ${esDueno() ? menu([["Anular gasto", `seguro('¿Anular este gasto? No se puede deshacer.',()=>anular('g','${m.id}'))`, true]]) : ""}</div></li>`).join("")}</ul>`
     : `<p class="vacio">Sin gastos.</p>`}`;
@@ -1645,22 +1763,35 @@ function vFaltan() {
     </div></details>`;
 }
 
+// Más: secciones fijas. Cada pantalla va a una sola sección y aparece una sola vez.
+const GRUPO_MAS = { mov: "Plata", cerrar: "Plata", cierreshist: "Plata", cierresem: "Plata", proveedores: "Plata",
+  personal: "Equipo", horas: "Equipo", turno: "Equipo", pedidos: "Negocio", tablero: "Negocio", rep: "Negocio", prod: "Negocio", datos: "Ajustes" };
+const ORDEN_MAS = ["mov", "cerrar", "cierreshist", "cierresem", "proveedores", "turno", "horas", "personal", "pedidos", "tablero", "rep", "prod", "datos"];
 function vMas() {
   const todos = [
     ["mov", "Historial de ventas", "Por turno: quién cobró, qué se vendió y cómo pagaron", true],
-    ["pedidos", "Pedidos", "Lo que piden los clientes por el link", !!VISTAS.turno],
+    ["cerrar", "Cierre del día", "Contar la caja, transferencias y retiros", true],
+    ["pedidos", "Pedidos", "Lo que piden los clientes por el link", true],
     ["personal", esDueno() ? "Personal y horarios" : "Mis horas y viajes",
       enNube() ? (esDueno() ? "Quién está trabajando y cuántas horas lleva" : "Lo que llevás trabajado") : "Necesita conectar la nube", !(esDueno() && VISTAS.horas)],
-    ["cerrar", "Cerrar caja", "Transferencias, retiros y el cierre del día", true],
-    ["rep", "Reportes", "Semana, mes y lo más vendido", esDueno()],
+    ["rep", "Reportes", "Semana, mes y lo más vendido", esDueno() && !VISTAS.tablero],
     ["prod", "Precios", "Qué vendés, a cuánto y cuánto helado gasta", esDueno()],
-    ["datos", "Datos y respaldo", "Exportar para el contador, copia de seguridad", esDueno()],
+    ["datos", "Datos y respaldo", "Planilla para el contador y copia de seguridad", esDueno()],
   ];
   deMods("mas").forEach(l => todos.push(...l));
-  const items = todos.filter(x => x[3]);
+  // Lo que ya está en la barra de abajo no se repite acá; cada pantalla, una sola vez.
+  const enBarra = new Set(seccionesVisibles().filter(x => x.enBarra).map(x => x.v));
+  const vistos = new Set();
+  const items = todos.filter(x => x[3] && VISTAS[x[0]] && !enBarra.has(x[0]) && !vistos.has(x[0]) && vistos.add(x[0]))
+    .sort((a, b) => (ORDEN_MAS.indexOf(a[0]) + 1 || 99) - (ORDEN_MAS.indexOf(b[0]) + 1 || 99));
+  const fila = ([v, t, s]) => `
+    <li class="tocable" role="button" tabindex="0" onclick="ir('${v}')" onkeydown="if(event.key==='Enter')ir('${v}')"><div class="ls"><b>${esc(t)}</b><small>${esc(s)}</small></div><span class="r flecha-der">›</span></li>`;
+  const seccion = g => { const f = items.filter(x => (GRUPO_MAS[x[0]] || "Negocio") === g);
+    return f.length ? `<section class="mas-sec"><h2>${g}</h2><ul class="list">${f.map(fila).join("")}</ul></section>` : ""; };
   return `<h2>Más</h2>
-  <ul class="list">${items.map(([v, t, s]) => `
-    <li class="tocable" role="button" tabindex="0" onclick="ir('${v}')" onkeydown="if(event.key==='Enter')ir('${v}')"><div class="ls"><b>${t}</b><small>${s}</small></div><span class="r flecha-der">›</span></li>`).join("")}</ul>
+  ${["Plata", "Equipo", "Negocio"].map(seccion).join("")}
+  <section class="mas-sec"><h2>Ajustes</h2>
+  ${items.some(x => GRUPO_MAS[x[0]] === "Ajustes") ? `<ul class="list">${items.filter(x => GRUPO_MAS[x[0]] === "Ajustes").map(fila).join("")}</ul>` : ""}
   ${esDueno() ? `<details class="mas"><summary>Ajustes de caja</summary>
   <div class="cuerpo">
     <label class="f" for="fondo">Fondo fijo de caja</label>
@@ -1678,15 +1809,15 @@ function vMas() {
       onchange="setAjuste('verGanancia',this.checked);notificar(this.checked ? 'Ganancia visible' : 'Ganancia oculta')">
       <span>Mostrar ganancia, margen y costos <small>(apagado: todavía no se usa)</small></span></label>
   </div></details>` : ""}
-  <h2>Apariencia</h2>
+  <label class="f">Apariencia</label>
   <div class="seg">${[["claro", "Claro"], ["noche", "Oscuro"], ["auto", "Automático"]].map(([t, n]) =>
-    `<button class="chip${temaElegido() === t ? " on" : ""}" onclick="aplicarTema('${t}');pintar()">${n}</button>`).join("")}</div>
+    `<button class="chip${temaElegido() === t ? " on" : ""}" aria-pressed="${temaElegido() === t}" onclick="aplicarTema('${t}');pintar()">${n}</button>`).join("")}</div>
   <p class="hint">Se guarda en este celular. Automático sigue el modo del teléfono.</p>
   <details class="mas"><summary>Sobre esta app</summary>
   <div class="cuerpo">
     <p class="hint">Modo ${D.modo === "local" ? "local: los datos viven solo en este celular" : D.modo === "cloud" ? "nube propia: se comparte entre celulares" : "nube de Claude: se comparte entre celulares"}.
     Versión ${VERSION}. Control interno de gestión: no reemplaza facturación ni liquidación de impuestos.</p>
-  </div></details>`;
+  </div></details></section>`;
 }
 
 function guardarHorario() {
@@ -1752,7 +1883,7 @@ function vRep() {
   <div class="hero espacio">
     <span class="lab">${gan ? "Ganancia" : "Vendido"} de ${n} días</span>
     <div class="big tnum ${gan && act.ganancia < 0 ? "neg" : ""}">${$$(gan ? act.ganancia : act.ventas)}</div>
-    <span class="sub">${act.n} venta${act.n === 1 ? "" : "s"}${gan ? ` · vendiste ${$$(act.ventas)}` : ""}${varia !== null ? ` · ${varia >= 0 ? "+" : "−"}${Math.abs(varia)}% vs. los ${n} días anteriores` : ""}</span>
+    <span class="sub">${act.n} venta${act.n === 1 ? "" : "s"}${gan ? ` · vendiste ${$$(act.ventas)}` : ""}${varia !== null ? ` · ${varia >= 0 ? "+" : "−"}${Math.abs(varia)}\u00a0% vs. los ${n} días anteriores` : ""}</span>
   </div>
 
   ${balance(dias)}
@@ -1779,7 +1910,7 @@ function vRep() {
 function turnosViejos() {
   const hechos = cierresTurno(dia);
   return hechos.length ? `<h2>Turnos cerrados</h2><ul class="list">${hechos.map(t => `
-    <li><div class="ls"><b>${esc(t.por || "")}</b><small>${hora(t.ts)} · contó ${$$(t.contado)}</small></div>
+    <li><div class="ls"><b>${esc(nomCorto(t.por || ""))}</b><small>${hora(t.ts)} · contó ${$$(t.contado)}</small></div>
       <b class="tnum ${t.dif === 0 ? "" : t.dif < 0 ? "neg" : "pos"}">${t.dif === 0 ? "Cuadró" : signo(t.dif)}</b></li>`).join("")}</ul>` : "";
 }
 // Transferencias del día: quien atiende mira el celular del negocio y marca "Llegó".
@@ -1815,7 +1946,7 @@ function avisarTransferencias(lista) {
 function tarjetaTransferencias() {
   const t = transfPendientes(); if (!t.length || !puedeVender()) return "";
   return `<section class="card transf" aria-label="Transferencias esperando confirmación">
-    <div class="tit-accion"><b>Esperando confirmación (${t.length})</b></div>
+    <div class="tit-accion"><b>Transferencias esperando (${t.length})</b></div>
     <p class="hint sin-arriba">Fijate en Mercado Pago y tocá <b>Ya llegó</b> cuando la veas.</p>
     <ul class="list">${t.map(v => `<li><div class="ls"><b class="tnum">${$$(v.total)}</b>
       <small>${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(nomCorto(v.por)) : ""}</small></div>
@@ -1828,7 +1959,8 @@ function bloqueTransferencias() {
     <p class="hint sin-arriba">${faltan ? `${faltan} esperando confirmación. Fijate en Mercado Pago y tocá Ya llegó.` : "Todas confirmadas."}</p>
     <ul class="list">${t.map(v => `
       <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(nomCorto(v.por)) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(nomCorto(v.okPor)) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
-        <button class="chip${v.ok ? " on" : ""}" onclick="verificar('${v.id}',${!v.ok})" aria-pressed="${!!v.ok}">${v.ok ? "Llegó ✓" : "Ya llegó"}</button></li>`).join("")}</ul>`;
+        ${v.ok ? `<div class="acc-tr"><span class="estado confirmado">Llegó</span>${menu([["Deshacer: todavía no llegó", `verificar('${v.id}',false)`]])}</div>`
+          : `<button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button>`}</li>`).join("")}</ul>`;
 }
 function bloqueTurno() {
   const f = dia === HOY() ? miFichaje() : null;
@@ -1854,7 +1986,7 @@ function bloqueTurno() {
         <button class="lnk centro" onclick="salir()">Me voy sin contar la caja</button>`;
   }
   if (hechos.length) h += `<h2>Turnos cerrados</h2><ul class="list">${hechos.map(t => `
-    <li><div class="ls"><b>${esc(t.por || "")}</b><small>${hora(t.ts)} · contó ${$$(t.contado)} · efectivo del turno ${$$(t.efectivo || 0)}</small></div>
+    <li><div class="ls"><b>${esc(nomCorto(t.por || ""))}</b><small>${hora(t.ts)} · contó ${$$(t.contado)} · efectivo del turno ${$$(t.efectivo || 0)}</small></div>
       <b class="tnum ${t.dif === 0 ? "" : t.dif < 0 ? "neg" : "pos"}">${t.dif === 0 ? "Cuadró" : signo(t.dif)}</b></li>`).join("")}</ul>`;
   return h;
 }
@@ -1896,7 +2028,7 @@ function vCerrar() {
     <div class="hero">
       <span class="lab">Diferencia</span>
       <div class="big tnum ${ci.dif === 0 ? "" : ci.dif < 0 ? "neg" : "pos"}">${ci.dif === 0 ? "Cuadró" : signo(ci.dif)}</div>
-      <span class="sub">Cerrado a las ${hora(ci.ts)}${ci.por ? " por " + esc(ci.por) : ""}</span>
+      <span class="sub">Cerrado a las ${hora(ci.ts)}${ci.por ? " por " + esc(nomCorto(ci.por)) : ""}</span>
     </div>
     <ul class="list espacio">
       <li><span>Efectivo que esperaba la app</span><b class="tnum">${$$(ci.esperado)}</b></li>
@@ -1910,13 +2042,13 @@ function vCerrar() {
     ${esDueno() ? `<button class="lnk centro" onclick="seguro('¿Reabrir el día? Vas a tener que volver a contar la caja.',()=>D.borrar('cierres','${ci.id}'))">Reabrir el día</button>` : ""}`;
 
   // Un día que ya pasó lo cierra solo el dueño (para no dejar cierres viejos hechos sin querer).
-  if (dia < HOY() && !esDueno()) return `<h2>Cerrar caja</h2><p class="vacio">Este día ya pasó y no tiene cierre. Avisale al dueño.</p>
+  if (dia < HOY() && !esDueno()) return `<h2>Cierre del día</h2><p class="vacio">Este día ya pasó y no tiene cierre. Avisale al dueño.</p>
     <button class="btn ghost" onclick="irHoy('cerrar')">Ir a hoy</button>`;
   const otrosAdentro = adentro().filter(f => f.persona !== quien && Date.now() - f.entrada < MAX_TURNO);
   const pend = sinVerificar(dia).length;
-  return `<h2>Cerrar caja</h2>
+  return `<h2>Cierre del día</h2>
   <p class="hint sin-arriba">Una sola caja por día: la cierra quien esté al final, contando todo el efectivo.</p>
-  ${otrosAdentro.length ? `<p class="aviso"><span>${esc(listar(otrosAdentro.map(f => f.persona)))} todavía no marcó la salida.</span></p>` : ""}
+  ${otrosAdentro.length ? `<p class="aviso"><span>${esc(listar(otrosAdentro.map(f => nomCorto(f.persona))))} todavía no marcó la salida.</span></p>` : ""}
   ${D.pendientes ? `<p class="aviso"><span>Este celular tiene ${D.pendientes} movimiento${D.pendientes > 1 ? "s" : ""} sin subir a la nube. Esperá a tener señal antes de cerrar.</span></p>` : ""}
   <ul class="list">
     <li><span>Fondo fijo de caja</span><b class="tnum">${$$(ajuste("fondo", 0))}</b></li>
@@ -2008,15 +2140,28 @@ function vDatos() {
 /* ============================================================
    FORMULARIO EXPRÉS: una venta en tres toques
    ============================================================ */
+// La hoja se arma en tres partes: cabeza (pestañas), cuerpo con scroll y pie fijo (el botón de cobrar).
+// Dentro de un mismo paso el scroll se conserva; al cambiar de paso vuelve arriba
+// (o, con ticket armado, baja hasta el ticket para que se vea qué se cobra).
+let hojaPaso = "";
 function pintarHoja() {
   const capa = $("#capa");
-  if (!hojaTab) { capa.hidden = true; return; }
+  if (!hojaTab) { capa.hidden = true; hojaPaso = ""; return; }
   capa.hidden = false;
-  $("#hoja").innerHTML = `<div class="agarre"></div>
+  const hoja = $("#hoja"), antes = hoja.querySelector(".hoja-cuerpo");
+  const paso = [hojaTab, eligiendo ? "g:" + eligiendo.id : "", precioPara ? "p:" + (precioPara.id || precioPara) : "", ticket.length ? "t" : ""].join("|");
+  const mismo = paso === hojaPaso, scroll = antes ? antes.scrollTop : 0;
+  hoja.innerHTML = `<div class="hoja-cab"><div class="agarre"></div>
     <div class="tabs">
       <button class="${hojaTab === "venta" ? "on" : ""}" onclick="hojaTab='venta';pintarHoja()">Venta</button>
       <button class="${hojaTab === "gasto" ? "on" : ""}" onclick="hojaTab='gasto';pintarHoja()">Gasto</button>
-    </div>` + (hojaTab === "venta" ? hojaVenta() : hojaGasto());
+    </div></div><div class="hoja-cuerpo">` + (hojaTab === "venta" ? hojaVenta() : hojaGasto()) + `</div>`;
+  const cuerpo = hoja.querySelector(".hoja-cuerpo"), pie = cuerpo.querySelector(".pie-hoja");
+  if (pie) hoja.appendChild(pie);
+  cuerpo.scrollTop = mismo ? scroll : (ticket.length && hojaTab === "venta" && !eligiendo && !precioPara ? cuerpo.scrollHeight : 0);
+  cuerpo.classList.toggle("corrido", cuerpo.scrollTop > 2);
+  cuerpo.onscroll = () => cuerpo.classList.toggle("corrido", cuerpo.scrollTop > 2);
+  hojaPaso = paso;
 }
 
 // La caja se abre con "Llegué": así queda quién atendía cada venta.
@@ -2030,9 +2175,11 @@ function hojaVenta() {
     const t = cent(teclado || "0");
     return `<button class="volver" onclick="precioPara=null;teclado='';pintarHoja()">‹ Volver</button>
       <h3 class="tit">Venta rápida</h3>
-      <p class="hint">Escribí el total y tocá cómo pagó. Listo.</p>
+      <p class="hint">Escribí el total, elegí cómo pagó y cobrá.</p>
       <div class="visor tnum" id="visor">${$$(t)}</div>${teclas}
-      <div class="pie-hoja rapida">${PAGOS.map(p => `<button class="btn${p === "Efectivo" ? "" : " ghost"}" data-pago onclick="cobrarRapida('${p}')" ${t > 0 && !cobrando ? "" : "disabled"}>${p}</button>`).join("")}</div>`;
+      <div class="pie-hoja">
+        <div class="seg">${PAGOS.map(p => `<button class="chip${p === pago ? " on" : ""}" aria-pressed="${p === pago}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
+        <button class="btn" id="br" data-pago onclick="cobrarRapida(pago)" ${t > 0 && !cobrando ? "" : "disabled"}>${t > 0 ? "Cobrar " + $$(t) : "Escribí el total"}</button></div>`;
   }
   if (precioPara) {
     const t = cent(teclado || "0"), libre = precioPara === "libre";
@@ -2047,12 +2194,15 @@ function hojaVenta() {
     ${esDueno() ? `<button class="btn ghost" onclick="cerrarHoja();ir('prod')">Cargar el menú y los precios</button>` : ""}`;
 
   if (eligiendo) {
-    const ag = agotados();
+    const ag = agotados(), top = masPedidos();
+    const chip = ([s, i]) => { const on = elegidos.includes(s), poco = !ag.includes(s) && pocoStock(i);
+      return `<button class="chip gusto${on ? " on" : ""}${ag.includes(s) ? " sinst" : ""}" aria-pressed="${on}" onclick="tocarSabor(${i})">${esc(s)}${ag.includes(s) ? " · sin stock" : ""}${poco ? `<span class="etq">poco</span>` : ""}</button>`; };
     return `<button class="volver" onclick="eligiendo=null;elegidos=[];pintarHoja()">‹ Volver</button>
       <h3 class="tit">${esc(eligiendo.nombre)}</h3>
-      <p class="hint">Elegí hasta ${eligiendo.mx} gusto${eligiendo.mx > 1 ? "s" : ""}. Primero van los más pedidos.</p>
-      <div class="row">${ordenGustos().map(([s, i]) => `
-        <button class="chip${elegidos.includes(s) ? " on" : ""}${ag.includes(s) ? " sinst" : ""}" onclick="tocarSabor(${i})">${esc(s)}${ag.includes(s) ? " · sin stock" : ""}</button>`).join("")}</div>
+      <p class="hint">Elegí hasta ${eligiendo.mx} gusto${eligiendo.mx > 1 ? "s" : ""}.${elegidos.length ? ` Llevás ${elegidos.length}.` : ""}</p>
+      ${top.length ? `<div class="gustos-top"><p class="sub-h">Más pedidos</p><div class="gustos">${top.map(chip).join("")}</div></div>` : ""}
+      <p class="sub-h">${top.length ? "Todos, en el orden del menú" : "Gustos"}</p>
+      <div class="gustos">${ordenGustos().map(chip).join("")}</div>
       <div class="pie-hoja"><button class="btn" onclick="sumarAlTicket()" ${elegidos.length ? "" : "disabled"}>
         ${elegidos.length ? `Agregar (${elegidos.length})` : "Elegí al menos un gusto"}</button></div>`;
   }
@@ -2074,7 +2224,7 @@ function hojaVenta() {
         <div class="r con-x"><b class="tnum">${$$(t.p)}</b><button class="x" aria-label="Quitar ${esc(t.n)}" onclick="ticket.splice(${i},1);pintarHoja()">×</button></div></li>`).join("")}</ul>
       <div class="pie-hoja">
         <div class="seg">${PAGOS.map(p => `
-          <button class="chip${p === pago ? " on" : ""}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
+          <button class="chip${p === pago ? " on" : ""}" aria-pressed="${p === pago}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
         ${pago === "Efectivo" ? vuelto(total) : ""}
         <button class="btn" onclick="cobrar()" ${cobrando ? "disabled" : ""}>Cobrar ${$$(total)}</button>
       </div>`
@@ -2084,12 +2234,15 @@ function hojaVenta() {
 // Ayuda para el vuelto: con qué billete paga y cuánto hay que devolver. No se guarda nada.
 let pagaCon = 0;
 function vuelto(total) {
-  const billetes = [1000, 2000, 5000, 10000, 20000].map(b => b * 100).filter(b => b > total).slice(0, 3);
-  return `<div class="vuelto"><span>Paga con</span>
-    ${billetes.map(b => `<button class="chip${pagaCon === b ? " on" : ""}" onclick="pagaCon=${pagaCon === b ? 0 : b};pintarHoja()">${$$(b)}</button>`).join("")}
-    <button class="chip${pagaCon === total ? " on" : ""}" onclick="pagaCon=${total};pintarHoja()">Justo</button>
-    <button class="chip${pagaCon && pagaCon !== total && !billetes.includes(pagaCon) ? " on" : ""}" onclick="otroBillete()">Otro</button>
-    ${pagaCon === total ? `<b>Paga justo, sin vuelto</b>` : pagaCon > total ? `<b class="tnum">Vuelto ${$$(pagaCon - total)}</b>` : ""}</div>`;
+  // Tres billetes que alcanzan + "Justo" + "Otro": en una grilla de 3 (con 4 billetes, 2 filas parejas).
+  const billetes = [1000, 2000, 5000, 10000, 20000].map(b => b * 100).filter(b => b > total).slice(0, 4);
+  const otro = pagaCon && pagaCon !== total && !billetes.includes(pagaCon);
+  return `<div class="vuelto"><div class="cab-v"><span>Paga con</span>
+    ${pagaCon === total ? `<b>Paga justo, sin vuelto</b>` : pagaCon > total ? `<b class="tnum">Vuelto ${$$(pagaCon - total)}</b>` : otro ? `<b>No alcanza</b>` : ""}</div>
+    <div class="grid3">
+    ${billetes.map(b => `<button class="chip${pagaCon === b ? " on" : ""}" aria-pressed="${pagaCon === b}" onclick="pagaCon=${pagaCon === b ? 0 : b};pintarHoja()">${$$(b)}</button>`).join("")}
+    <button class="chip${pagaCon === total ? " on" : ""}" aria-pressed="${pagaCon === total}" onclick="pagaCon=${pagaCon === total ? 0 : total};pintarHoja()">Justo</button>
+    <button class="chip${otro ? " on" : ""}" aria-pressed="${!!otro}" onclick="otroBillete()">${otro ? $$(pagaCon) : "Otro"}</button></div></div>`;
 }
 function otroBillete() {
   const r = prompt("¿Con cuánto paga?", ""); if (r === null) return;
@@ -2131,15 +2284,16 @@ function tocarProducto(id) {
   if (!p.mx) { ticket.push({ n: p.nombre, p: p.precio, c: costoDe(p), bal: baldesDe(p), s: [] }); pintarHoja(); return; }
   eligiendo = p; elegidos = []; pintarHoja();
 }
-// Orden de los gustos al vender: los 8 más pedidos de los últimos días primero, después el resto
-// en el orden del menú, y los que figuran sin stock al final.
-function ordenGustos() {
+// Orden de los gustos al vender: SIEMPRE el del menú (la mano aprende dónde está cada uno).
+// Arriba va aparte una fila con los 8 más pedidos de los últimos días (sin los que figuran sin stock).
+function ordenGustos() { return MENU.map((s, i) => [s, i]); }
+function masPedidos() {
   const n = {}, ag = agotados();
   V.forEach(v => (v.items || []).forEach(it => (it.s || []).forEach(g => n[g] = (n[g] || 0) + 1)));
-  const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
-  const rango = s => ag.includes(s) ? 2e3 : top.includes(s) ? top.indexOf(s) : 100 + MENU.indexOf(s);
-  return MENU.map((s, i) => [s, i]).sort((a, b) => rango(a[0]) - rango(b[0]));
+  return Object.entries(n).filter(([g]) => MENU.includes(g) && !ag.includes(g)).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([g]) => [g, MENU.indexOf(g)]);
 }
+// "Poco": el sabor tiene medio balde marcado en Stock (0.5). Se avisa con una etiqueta chica.
+const pocoStock = i => cargado(i) && baldes(i) > NADA && baldes(i) < 1;
 function tocarSabor(i) {
   const s = MENU[i], k = elegidos.indexOf(s);
   if (k < 0 && agotados().includes(s)) notificar(s + " figura sin stock. Si hay, marcalo en Stock.");
@@ -2168,9 +2322,10 @@ function tocarTecla(k) {
 }
 // Refresca solo el visor y el botón: escribir el concepto no pierde el foco.
 function refrescarGasto() {
-  const t = cent(teclado || "0"), v = $("#visor"), b = $("#bg"), bp = $("#bp");
+  const t = cent(teclado || "0"), v = $("#visor"), b = $("#bg"), bp = $("#bp"), br = $("#br");
   if (v) v.textContent = $$(t);
   if (bp) { bp.disabled = !(t > 0); bp.textContent = t > 0 ? "Agregar " + $$(t) : "Escribí el importe"; }
+  if (br) br.textContent = t > 0 ? "Cobrar " + $$(t) : "Escribí el total";
   document.querySelectorAll("[data-pago]").forEach(x => { x.disabled = !(t > 0) || cobrando; });
   if (b) {
     const listo = t > 0 && gastoTxt.trim();
@@ -2208,7 +2363,7 @@ async function cobrarRapida(formaPago) {
   try {
     ultimaVenta = { id };
     await D.guardar("ventas", id, venta);
-    teclado = ""; precioPara = null; cerrarHoja(); pintar();
+    teclado = ""; precioPara = null; pago = "Efectivo"; cerrarHoja(); pintar();
     notificar("Venta de " + $$(t) + " (" + formaPago.toLowerCase() + ") registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
   cobrando = false;
@@ -2481,7 +2636,7 @@ const SECCIONES = [
   { v: "venta", t: "Vender", ic: "vender", barra: 3, o: 0, fab: true },
   { v: "turno", t: "Turno", ic: "turno", barra: 4, o: 3 },
   { v: "pedidos", t: "Pedidos", ic: "pedidos", barra: 4, o: 4, pin: `<span class="pin" id="pinP" hidden></span>` },
-  { v: "cerrar", t: "Cierre", ic: "cierre", o: 5 },
+  { v: "cerrar", t: "Cierre del día", ic: "cierre", o: 5 },
   { sep: true, o: 6 },
   { v: "tablero", t: "Tablero", ic: "tablero", o: 7, dueno: true },
   { v: "proveedores", t: "Proveedores", ic: "proveedores", o: 8, dueno: true },
@@ -2511,9 +2666,17 @@ function armarMenu() {
   $("#nav .in").innerHTML = html + (sueltos ? `<span hidden>${sueltos}</span>` : "");
 }
 // Pantalla ancha (≥ 900 px): body.ancho, por si una vista quiere armarse distinto. El diseño lo resuelve el CSS.
+// Desde 600 px el menú va al costado (riel de íconos en tablet, columna con nombres en ancho): body.lateral.
 const mqAncho = window.matchMedia ? matchMedia("(min-width: 900px)") : null;
-function marcarAncho() { document.body.classList.toggle("ancho", !!(mqAncho && mqAncho.matches)); }
-if (mqAncho && mqAncho.addEventListener) mqAncho.addEventListener("change", marcarAncho);
+const mqLateral = window.matchMedia ? matchMedia("(min-width: 600px)") : null;
+const menuLateral = () => !!(mqLateral && mqLateral.matches);
+function marcarAncho() {
+  document.body.classList.toggle("ancho", !!(mqAncho && mqAncho.matches));
+  document.body.classList.toggle("lateral", menuLateral());
+}
+[mqAncho, mqLateral].forEach(m => { if (m && m.addEventListener) m.addEventListener("change", () => { marcarAncho(); if (D) pintar(); }); });
+// En el menú lateral, una pantalla interna marca la sección de la que forma parte.
+const MARCA_LATERAL = { horas: "turno" };
 // Sin señal: aviso claro, pero recién si dura unos segundos (al abrir, la nube tarda un momento en responder).
 let senalDesde = 0, tSenal = null;
 function pintarSenal() {
@@ -2523,7 +2686,7 @@ function pintarSenal() {
   if (!senalDesde) senalDesde = Date.now();
   const falta = navigator.onLine === false ? 0 : 5000 - (Date.now() - senalDesde);
   if (falta > 0) { clearTimeout(tSenal); tSenal = setTimeout(pintarSenal, falta + 50); return; }
-  el.innerHTML = `${icono("senal")}<div><b>Sin señal</b>Seguí anotando: se guarda en este celular y se sube solo cuando vuelva la conexión.${D.pendientes ? ` Faltan subir ${D.pendientes}.` : ""}</div>`;
+  el.innerHTML = `${icono("senal")}<div><b>Sin señal</b>Seguí anotando: se guarda en este celular y se sube solo cuando vuelva la conexión.${D.pendientes ? ` Hay ${D.pendientes} por subir.` : ""}</div>`;
   el.hidden = false;
 }
 window.addEventListener("online", () => D && pintar());
@@ -2535,10 +2698,12 @@ function pintar() {
 
   try { armarMenu(); } catch (e) { console.error("menú", e); }
   marcarAncho();
+  // Una sola pastilla: "En vivo", "Sin señal · 3 por subir" o "Subiendo 3".
+  const nP = D.pendientes || 0;
   $("#est").innerHTML = (D.modo === "local"
       ? `<b class="pt local">En este celular</b>`
-      : `<b class="${D.enVivo ? "pt" : "pa"}">${D.enVivo ? "En vivo" : "Sin señal"}</b>`)
-    + (D.pendientes ? `<span class="pa">${D.pendientes} sin subir</span>` : "")
+      : D.enVivo ? (nP ? `<b class="pa">Subiendo ${nP}</b>` : `<b class="pt">En vivo</b>`)
+      : `<b class="pa">Sin señal${nP ? ` · ${nP} por subir` : ""}</b>`)
     + (enNube() && yo ? `<button class="who" onclick="salirDeLaCuenta()">${esc(quien)} · cerrar sesión</button>` : "");
   pintarSenal();
 
@@ -2555,13 +2720,15 @@ function pintar() {
   const foco = document.activeElement;
   if (foco && ["INPUT","TEXTAREA","SELECT"].includes(foco.tagName) && $("#app").contains(foco)) return;
   if (esCadete() && !["jornada"].includes(vista)) vista = "jornada";
-  const atras = PADRE[vista];
+  // Con el menú al costado, una pantalla que ya está en el menú no lleva "‹ Más".
+  const lateral = menuLateral(), enMenu = lateral && !!document.querySelector(`nav button[data-v="${vista}"]`);
+  const atras = enMenu ? null : PADRE[vista];
   $("#app").innerHTML = (atras ? `<button class="volver" onclick="ir('${atras}')">‹ ${atras === "faltan" ? "Stock" : "Más"}</button>` : "") + (VISTAS[vista] || vHoy)();
   $("#pie").textContent = "FRIGO " + VERSION + " · control interno, no reemplaza a tu contador";
   document.body.dataset.vista = vista;
   // Se marca la sección actual; si no está en el menú, la sección de la que depende.
   const botones = [...document.querySelectorAll("nav button[data-v]")];
-  const marcada = botones.some(b => b.dataset.v === vista) ? vista : (PADRE[vista] || vista);
+  const marcada = botones.some(b => b.dataset.v === vista) ? vista : (lateral && MARCA_LATERAL[vista]) || PADRE[vista] || vista;
   botones.forEach(b => {
     const on = b.dataset.v === marcada;
     b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");

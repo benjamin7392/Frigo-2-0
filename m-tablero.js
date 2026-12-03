@@ -19,6 +19,8 @@ const tabMem = new Map();                // dia → resumen de días viejos ya t
 const tabConsultado = new Set();         // días ya buscados en `resumenes` (tengan o no documento)
 let tabPer = { tipo: "semana", desde: "", hasta: "" };
 let tabCarga = null, tabError = "", tabCssPuesto = false;
+let tabTanda = 0;                        // días que quedaron sin armar en un rango largo (se arman de a TAB_TANDA)
+const TAB_TANDA = 62;                    // máximo de días sin resumen que se arman por consulta (cupo gratis: 50.000 lecturas por día)
 const tabExtra = new Map();              // respuestas de funciones de otros frentes que devuelven promesas
 
 /* ---------- utilidades ---------- */
@@ -28,7 +30,12 @@ const tabNum = n => (+n || 0).toLocaleString("es-AR");
 const tabPct = (a, b) => b ? (Math.round(a / b * 1000) / 10).toLocaleString("es-AR") + " %" : "0 %";
 const tabDiaSem = dia => { const [a, m, d] = dia.split("-").map(Number); return (new Date(a, m - 1, d).getDay() + 6) % 7; };  // 0 = lunes
 const TAB_SEM = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
-const tabHorasTxt = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min"; };
+const tabHorasTxt = ms => { const m = Math.round(ms / 60000); return Math.floor(m / 60) + "\u00a0h " + String(m % 60).padStart(2, "0") + "\u00a0min"; };
+// Plata corta para las etiquetas de los gráficos: $850 · $55,9 mil · $1,2 M
+const tabCorto = c => { const v = Math.round(pesos(c)), a = Math.abs(v), f = x => x.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+  return (v < 0 ? "−$" : "$") + (a >= 1e6 ? f(Math.round(a / 1e5) / 10) + "\u00a0M" : a >= 1000 ? f(Math.round(a / 100) / 10) + "\u00a0mil" : a.toLocaleString("es-AR")); };
+// El rubro viejo "Proveedor" (de la 4.7) se cuenta junto con "Proveedores".
+const tabRubro = r => r === "Proveedor" ? "Proveedores" : (r || "Otros");
 
 /* ---------- resumen de un día (pura) ---------- */
 function tabResumenDia(dia, ventas, gastos) {
@@ -53,7 +60,7 @@ function tabResumenDia(dia, ventas, gastos) {
     if (!g || g.dia !== dia) return;
     const m = Math.round(+g.monto || 0);
     if (g.rubro === "Retiro") { r.retiros += m; return; }
-    const rub = g.rubro || "Otros";
+    const rub = tabRubro(g.rubro);
     r.gastos += m; r.porRubro[rub] = (r.porRubro[rub] || 0) + m;
   });
   return r;
@@ -73,9 +80,13 @@ function tabFaltan(desde, hasta) {
   const corte = tabCorte();
   return tabDias(desde, hasta).filter(d => d < corte && !tabMem.has(d));
 }
+// Sin señal D.traer tira error: se corta todo y NO se guarda ningún resumen armado con datos a medias.
+// Si a un rango largo le faltan muchos resúmenes, se arman de a TAB_TANDA días (los más nuevos primero) y se
+// tira un error con .tanda = días que quedan, para que la pantalla ofrezca seguir.
 async function tabCargarPeriodo(desde, hasta) {
   if (hasta > HOY()) hasta = HOY();
   const faltan = tabFaltan(desde, hasta);
+  let quedan = 0;
   if (faltan.length) {
     // 1) Resúmenes ya guardados: una consulta por tramo, solo de los días que nunca se buscaron.
     for (const [a, b] of tabTramos(faltan.filter(d => !tabConsultado.has(d)))) {
@@ -85,10 +96,19 @@ async function tabCargarPeriodo(desde, hasta) {
     }
     // 2) Días sin resumen: sus ventas y gastos, una sola vez; se calcula y se guarda.
     const terminado = correrDia(HOY(), -1);
-    for (const [a, b] of tabTramos(faltan.filter(d => !tabMem.has(d)))) {
+    const enMemoria = d => typeof histDesde !== "undefined" && histDesde && histDesde <= d;   // ya traídos por otra pantalla: no gastan lecturas
+    let sin = faltan.filter(d => !tabMem.has(d));
+    const aLeer = sin.filter(d => !enMemoria(d));
+    if (aLeer.length > TAB_TANDA) {
+      const tanda = new Set(aLeer.slice(-TAB_TANDA));
+      quedan = aLeer.length - TAB_TANDA;
+      sin = sin.filter(d => enMemoria(d) || tanda.has(d));
+    }
+    for (const [a, b] of tabTramos(sin)) {
       let vs, gs;
-      if (typeof histDesde !== "undefined" && histDesde && histDesde <= a) { vs = V; gs = G; }   // ya traídos por otra pantalla
+      if (enMemoria(a)) { vs = V; gs = G; }
       else [vs, gs] = await Promise.all([D.traer("ventas", a, correrDia(b, 1)), D.traer("gastos", a, correrDia(b, 1))]);
+      if (!Array.isArray(vs) || !Array.isArray(gs)) throw new Error("Sin señal");
       for (const d of tabDias(a, b)) {
         const r = tabResumenDia(d, vs.filter(x => x.dia === d), gs.filter(x => x.dia === d));
         tabMem.set(d, r);
@@ -96,6 +116,7 @@ async function tabCargarPeriodo(desde, hasta) {
       }
     }
   }
+  if (quedan) { const e = new Error("Faltan " + quedan + " días"); e.tanda = quedan; throw e; }
   const corte = tabCorte();
   return { dias: tabDias(desde, hasta).map(d => (d >= corte || !tabPuedeTraer()) ? tabResumenDia(d, delDia(V, d), delDia(G, d)) : (tabMem.get(d) || tabResumenDia(d, [], []))) };
 }
@@ -106,6 +127,7 @@ function tabPeriodo(desde, hasta) {
   return tabDias(desde, hasta).map(d => (d >= corte || !tabPuedeTraer()) ? tabResumenDia(d, delDia(V, d), delDia(G, d)) : (tabMem.get(d) || tabResumenDia(d, [], [])));
 }
 async function tabOlvidarDia(dia) {
+  if (!esDueno()) return;                // `resumenes` es solo del dueño: en los celulares del equipo la nube lo rechaza
   tabMem.delete(dia); tabConsultado.delete(dia);
   try { if (D && D.borrar) await D.borrar("resumenes", dia); } catch (e) { console.error("tablero", e); }
 }
@@ -118,7 +140,8 @@ function tabSumar(dias) {
   dias.forEach(r => {
     s.ventas += r.ventas || 0; s.n += r.n || 0; s.gastos += r.gastos || 0; s.retiros += r.retiros || 0;
     s.transfSinOk += r.transfSinOk || 0; s.transfSinOkM += r.transfSinOkM || 0;
-    ["porPago", "porPagoN", "porHora", "porHoraN", "sabores", "porRubro"].forEach(c => Object.entries(r[c] || {}).forEach(([k, v]) => mas(s[c], k, v)));
+    ["porPago", "porPagoN", "porHora", "porHoraN", "sabores"].forEach(c => Object.entries(r[c] || {}).forEach(([k, v]) => mas(s[c], k, v)));
+    Object.entries(r.porRubro || {}).forEach(([k, v]) => mas(s.porRubro, tabRubro(k), v));
     Object.entries(r.productos || {}).forEach(([k, p]) => { const a = s.productos[k] = s.productos[k] || { u: 0, t: 0 }; a.u += p.u || 0; a.t += p.t || 0; });
     const w = tabDiaSem(r.dia); s.sem[w] += r.ventas || 0; s.semN[w] += r.n || 0; s.semDias[w]++;
   });
@@ -126,32 +149,45 @@ function tabSumar(dias) {
 }
 
 /* ---------- períodos ---------- */
+// Con qué se compara: hoy con ayer; la semana con los mismos días de la semana pasada (lun a jue con lun a jue);
+// el mes con los mismos días del mes pasado (1 al 3 con 1 al 3); unas fechas elegidas con la misma cantidad de días justo antes.
 function tabRango() {
   const hoy = HOY(), ayer = correrDia(hoy, -1);
-  let desde, hasta, nombre, ant;
+  let desde, hasta, nombre, ant, antDesde, antHasta;
   const t = tabPer.tipo;
   if (t === "hoy") { desde = hasta = hoy; nombre = "Hoy"; ant = "ayer"; }
   else if (t === "ayer") { desde = hasta = ayer; nombre = "Ayer"; ant = "anteayer"; }
-  else if (t === "mes") { desde = hoy.slice(0, 8) + "01"; hasta = hoy; nombre = "Este mes"; }
+  else if (t === "mes") {
+    desde = hoy.slice(0, 8) + "01"; hasta = hoy; nombre = "Este mes"; ant = "los mismos días del mes pasado";
+    const [a, m] = hoy.split("-").map(Number), ini = new Date(a, m - 2, 1), ult = new Date(a, m - 1, 0).getDate();
+    antDesde = diaDe(ini); antHasta = antDesde.slice(0, 8) + pad(Math.min(+hoy.slice(8), ult));
+  }
   else if (t === "rango" && tabPer.desde && tabPer.hasta) { desde = tabPer.desde; hasta = tabPer.hasta > hoy ? hoy : tabPer.hasta; nombre = "Fechas elegidas"; }
-  else { desde = lunesDe(hoy); hasta = hoy; nombre = "Esta semana"; if (t !== "semana") tabPer.tipo = "semana"; ant = "los mismos días de la semana pasada"; }
+  else {
+    desde = lunesDe(hoy); hasta = hoy; nombre = "Esta semana"; if (t !== "semana") tabPer.tipo = "semana"; ant = "los mismos días de la semana pasada";
+    antDesde = correrDia(desde, -7); antHasta = correrDia(hasta, -7);
+  }
   if (desde > hasta) [desde, hasta] = [hasta, desde];
   const n = tabDias(desde, hasta).length;
-  const antHasta = correrDia(desde, -1), antDesde = correrDia(desde, -n);
-  if (!ant) ant = n === 1 ? lindo(antDesde) : "del " + lindo(antDesde) + " al " + lindo(antHasta);
-  return { desde, hasta, n, antDesde, antHasta, nombre, ant };
+  if (!antDesde) { antHasta = correrDia(desde, -1); antDesde = correrDia(desde, -n); }
+  if (!ant) ant = n === 1 ? lindo(antDesde) : "los " + n + " días anteriores";
+  const antTxt = antDesde === antHasta ? lindo(antDesde) : lindo(antDesde) + " al " + lindo(antHasta);
+  return { desde, hasta, n, antDesde, antHasta, nombre, ant, antTxt };
 }
 // Lo que necesitan las tarjetas fijas (hoy, ayer, semana, mes) y el período elegido con su anterior.
 function tabNecesita() {
   const r = tabRango(), hoy = HOY();
   const fijo = [lunesDe(hoy), hoy.slice(0, 8) + "01", correrDia(hoy, -1)].sort()[0];
-  return [[fijo, hoy], [r.antDesde, r.hasta]];
+  return [[fijo, hoy], [r.desde, r.hasta], [r.antDesde, r.antHasta]];
 }
 function tabTraerTodo() {
   if (tabCarga) return tabCarga;
-  tabError = "";
+  tabError = ""; tabTanda = 0;
   tabCarga = (async () => { for (const [a, b] of tabNecesita()) await tabCargarPeriodo(a, b); })()
-    .catch(e => { console.error("tablero", e); tabError = "No se pudieron traer los días anteriores. Revisá la conexión y probá de nuevo."; })
+    .catch(e => {
+      if (e && e.tanda) { tabTanda = e.tanda; return; }
+      console.error("tablero", e); tabError = "Sin señal: no se pudieron traer los días anteriores. Revisá la conexión.";
+    })
     .finally(() => { tabCarga = null; if (vista === "tablero") pintar(); });
   return tabCarga;
 }
@@ -164,25 +200,32 @@ function tabComparar(act, ant, quien, fmt = $$) {
   const txt = p > 0 ? `↑ sube ${p} %` : p < 0 ? `↓ baja ${Math.abs(p)} %` : `= igual`;
   return `<span class="tab-cmp"><b>${txt}</b> <small>contra ${esc(quien)} (${esc(fmt(ant))})</small></span>`;
 }
-// Barras verticales en SVG. Las posiciones van en % para que se estiren sin agrandar las letras.
-function tabBarras(datos, { alto = 170, fmt = $$, nombre = "" } = {}) {
+// Gráfico de barras con la plata escrita sobre CADA barra ("$55,9 mil") y todas las etiquetas del eje.
+// Se arma de dos formas y el CSS muestra la que entra en el ancho de la tarjeta:
+// columnas (SVG, si hay lugar para escribir cada monto) o filas horizontales (celular, o muchas barras).
+function tabBarras(datos, { alto = 190, nombre = "" } = {}) {
   const max = Math.max(0, ...datos.map(d => d.v));
   if (!max) return `<p class="vacio">Sin ventas en estas fechas.</p>`;
-  const n = datos.length, paso = 100 / n, hueco = Math.min(paso * .3, 1.6), pie = 20, tope = 20, util = alto - pie - tope;
-  const cada = n > 16 ? Math.ceil(n / 10) : 1;
-  const iPico = datos.findIndex(d => d.v === max);
-  const cuerpo = datos.map((d, i) => {
-    const w = Math.min(paso - hueco, 7), h = d.v ? Math.max(2, d.v / max * util) : 0, x = i * paso + (paso - w) / 2, y = tope + util - h, cx = x + w / 2;
-    const anc = i === 0 && n > 3 ? "start" : i === n - 1 && n > 3 ? "end" : "middle", tx = anc === "start" ? x : anc === "end" ? x + w : cx;
-    return `<g><title>${esc(d.t || d.k)}: ${esc(fmt(d.v))}${d.n != null ? " · " + d.n + " venta" + (d.n === 1 ? "" : "s") : ""}</title>`
-      + `<rect x="${(i * paso).toFixed(2)}%" y="0" width="${paso.toFixed(2)}%" height="${alto - pie}" fill="transparent"/>`
-      + (h ? `<rect x="${x.toFixed(2)}%" y="${y.toFixed(1)}" width="${w.toFixed(2)}%" height="${h.toFixed(1)}" rx="3" fill="var(--ink)" opacity="${i === iPico ? .95 : .4}"/>` : "")
-      + (i === iPico ? `<text x="${tx.toFixed(2)}%" y="${(y - 6).toFixed(1)}" text-anchor="${anc}" font-size="12" font-weight="600" fill="var(--ink)">${esc(fmt(d.v))}</text>` : "")
-      + (i % cada === 0 ? `<text x="${cx.toFixed(2)}%" y="${alto - 5}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(d.k)}</text>` : "")
-      + `</g>`;
-  }).join("");
-  return `<svg class="tab-svg" width="100%" height="${alto}" role="img" aria-label="${esc(nombre)}. El más alto: ${esc(datos[iPico].t || datos[iPico].k)}, ${esc(fmt(max))}">
-    <line x1="0" y1="${tope + util + .5}" x2="100%" y2="${tope + util + .5}" stroke="var(--line2)" stroke-width="1"/>${cuerpo}</svg>`;
+  const n = datos.length, iPico = datos.findIndex(d => d.v === max);
+  const talla = n <= 8 ? "s" : n <= 16 ? "m" : "l";
+  const tit = d => `${esc(d.t || d.k)}: ${esc($$(d.v))}${d.n != null ? " · " + d.n + " venta" + (d.n === 1 ? "" : "s") : ""}`;
+  let col = "";
+  if (talla !== "l") {
+    const paso = 100 / n, pie = 22, tope = 24, util = alto - pie - tope;
+    const cuerpo = datos.map((d, i) => {
+      const w = Math.min(paso * .62, 9), h = d.v ? Math.max(2, d.v / max * util) : 0, x = i * paso + (paso - w) / 2, y = tope + util - h, cx = x + w / 2;
+      return `<g><title>${tit(d)}</title>`
+        + (h ? `<rect x="${x.toFixed(2)}%" y="${y.toFixed(1)}" width="${w.toFixed(2)}%" height="${h.toFixed(1)}" rx="3" fill="var(--ink)" opacity="${i === iPico ? .9 : .42}"/>` : "")
+        + `<text x="${cx.toFixed(2)}%" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="12"${i === iPico ? ' font-weight="600"' : ""} fill="var(--ink)">${d.v ? esc(tabCorto(d.v)) : "—"}</text>`
+        + `<text x="${cx.toFixed(2)}%" y="${alto - 5}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(d.k)}</text></g>`;
+    }).join("");
+    col = `<svg class="tab-svg tab-col" width="100%" height="${alto}" role="img" aria-label="${esc(nombre)}. El más alto: ${esc(datos[iPico].t || datos[iPico].k)}, ${esc($$(max))}">
+      <line x1="0" y1="${tope + util + .5}" x2="100%" y2="${tope + util + .5}" stroke="var(--line2)" stroke-width="1"/>${cuerpo}</svg>`;
+  }
+  const filas = `<ol class="tab-filas" aria-label="${esc(nombre)}">${datos.map((d, i) => `<li title="${tit(d)}"${i === iPico ? ' class="pico"' : ""}>
+    <span class="k">${esc(d.t2 || d.k)}</span><span class="b"><i style="width:${d.v ? Math.max(1, Math.round(d.v / max * 100)) : 0}%"></i></span>
+    <span class="v tnum">${d.v ? esc(tabCorto(d.v)) : "—"}</span></li>`).join("")}</ol>`;
+  return `<div class="tab-graf g-${talla}">${col}${filas}</div>`;
 }
 // Ranking con barra horizontal (texto en color de texto; la barra solo acompaña).
 function tabRanking(filas, max, { nota = x => "" } = {}) {
@@ -190,8 +233,9 @@ function tabRanking(filas, max, { nota = x => "" } = {}) {
     <li><div class="ls"><b>${esc(nom)}</b><div class="barra"><i style="width:${max ? Math.max(v ? 2 : 0, Math.round(v / max * 100)) : 0}%"></i></div></div>
     <span class="r tnum">${extra}</span></li>`).join("")}</ul>`;
 }
-const tabTabla = (cab, filas) => `<div class="scroll"><table><tr>${cab.map((c, i) => `<th${i ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr>
-  ${filas.map(f => `<tr>${f.map((c, i) => `<td${i ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+// Tablas: con 4 columnas o más, en una tarjeta angosta cada fila se apila (nombre arriba, "Columna: valor" abajo).
+const tabTabla = (cab, filas) => `<div class="scroll tab-tabla${cab.length >= 4 ? " apila" : ""}"><table><tr>${cab.map((c, i) => `<th${i ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr>
+  ${filas.map(f => `<tr>${f.map((c, i) => `<td${i ? ` class="n" data-l="${esc(cab[i])}"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
 const tabTarjeta = (tit, frase, cuerpo, extra = "") => `<section class="card tab-c${extra}"><h3>${tit}</h3><p class="hint">${frase}</p>${cuerpo}</section>`;
 
 // Eje de horas en el orden del día de trabajo: de la apertura al cierre (14…23, 0, 1, 2).
@@ -270,21 +314,21 @@ function tabBloqueProductos(s) {
 }
 function tabBloqueHoras(s) {
   const eje = tabEjeHoras(s.porHora);
-  const datos = eje.map(h => ({ k: String(h), t: h + " a " + ((h + 1) % 24) + " h", v: s.porHora[h] || 0, n: s.porHoraN[h] || 0 }));
+  const datos = eje.map(h => ({ k: String(h), t2: h + "\u00a0h", t: h + " a " + ((h + 1) % 24) + " h", v: s.porHora[h] || 0, n: s.porHoraN[h] || 0 }));
   const pico = datos.reduce((a, b) => b.v > a.v ? b : a, datos[0]);
   return tabTarjeta("Ventas por hora", s.n ? `Cuánto se vendió en cada hora, de la apertura al cierre. Lo de después de medianoche cuenta para el día en que abriste. La hora más fuerte: <b>de ${pico.t}</b>.` : "Cuánto se vendió en cada hora, de la apertura al cierre.",
     tabBarras(datos, { nombre: "Ventas por hora" })
-    + (s.n ? `<details class="mas"><summary>Ver los números</summary><div class="cuerpo">${tabTabla(["Hora", "Ventas", "Vendido"], datos.map(d => [esc(d.t), tabNum(d.n), $$(d.v)]))}</div></details>` : ""));
+    + (s.n ? `<details class="mas"><summary>Ver los números</summary><div class="cuerpo">${tabTabla(["Hora", "Ventas", "Vendido"], datos.map(d => [esc(d.t), tabNum(d.n), $$(d.v)]))}</div></details>` : ""), " tab-ancha");
 }
 function tabBloqueSemana(s) {
-  const datos = TAB_SEM.map((d, i) => ({ k: d.slice(0, 3), t: d, v: s.sem[i], n: s.semN[i] }));
+  const datos = TAB_SEM.map((d, i) => ({ k: d.slice(0, 3), t2: d, t: d, v: s.sem[i], n: s.semN[i] }));
   return tabTarjeta("Ventas por día de la semana", "Cuánto se vendió cada día de la semana, sumando todas las fechas elegidas.",
     tabBarras(datos, { nombre: "Ventas por día de la semana" })
     + (s.n ? `<details class="mas"><summary>Ver los números</summary><div class="cuerpo">${tabTabla(["Día", "Días en el período", "Ventas", "Vendido", "Promedio por día"],
       TAB_SEM.map((d, i) => [d, tabNum(s.semDias[i]), tabNum(s.semN[i]), $$(s.sem[i]), s.semDias[i] ? $$(Math.round(s.sem[i] / s.semDias[i])) : "—"]))}</div></details>` : ""));
 }
 function tabBloqueDias(dias) {
-  const datos = dias.map(r => ({ k: String(+r.dia.slice(8)), t: lindo(r.dia), v: r.ventas, n: r.n }));
+  const datos = dias.map(r => ({ k: String(+r.dia.slice(8)), t2: lindo(r.dia), t: lindo(r.dia), v: r.ventas, n: r.n }));
   return tabTarjeta("Ventas día por día", "Cuánto se vendió cada día de las fechas elegidas.",
     tabBarras(datos, { nombre: "Ventas día por día" })
     + `<details class="mas"><summary>Ver los números</summary><div class="cuerpo">${tabTabla(["Día", "Ventas", "Vendido", "Ticket promedio"],
@@ -292,7 +336,8 @@ function tabBloqueDias(dias) {
 }
 function tabBloqueFaltantes(r) {
   const nombreDe = x => typeof x === "string" ? x : Array.isArray(x) ? x[0] : (x && (x.nombre || x.n || x.item)) || "";
-  const estadoDe = x => x && typeof x === "object" && !Array.isArray(x) ? (x.estado === "poco" ? "Poco" : x.estado === "no" ? "No hay" : "") : "";
+  const estadoDe = x => { const e = x && typeof x === "object" && !Array.isArray(x) ? x.estado : "";
+    return e === "poco" ? `<span class="estado poco">Poco</span>` : e === "no" ? `<span class="estado no">No hay</span>` : ""; };
   let act, viejo = false;
   if (typeof stkFaltantes === "function") {
     try { act = stkFaltantes(); } catch (e) { console.error("tablero", e); act = []; }
@@ -303,7 +348,7 @@ function tabBloqueFaltantes(r) {
   let frec = null;
   if (typeof stkFaltasFrecuentes === "function") { try { frec = stkFaltasFrecuentes(r.desde, hastaX); } catch (e) { console.error("tablero", e); } }
   const actHtml = act === undefined ? `<p class="vacio">Cargando…</p>` : !act || !act.length ? `<p class="vacio">No falta nada marcado ahora.</p>`
-    : `<ul class="list">${act.map(x => `<li><span>${esc(nombreDe(x))}</span><span class="r">${esc(estadoDe(x))}</span></li>`).join("")}</ul>`;
+    : `<ul class="list">${act.map(x => `<li><span>${esc(nombreDe(x))}</span><span class="r">${estadoDe(x)}</span></li>`).join("")}</ul>`;
   let frecHtml;
   if (typeof stkFaltasFrecuentes !== "function") frecHtml = `<p class="hint">Cuando esté el control de stock nuevo, acá vas a ver qué falta más seguido.</p>`;
   else if (frec === undefined) frecHtml = `<p class="vacio">Cargando…</p>`;
@@ -346,7 +391,7 @@ function tabBloqueEquipo(r) {
   }
   const viejo = r.desde < correrDia(HOY(), -40) && typeof trnHoras !== "function";
   return tabTarjeta("Horas trabajadas", "Cuántas horas y cuántos días marcó cada persona entre la llegada y la salida.",
-    (filas.length ? tabTabla(["Persona", "Días", "Horas"], filas.map(([p, ms, d, nota]) => [`${esc(p)}${nota ? `<small class="tab-nota">${esc(nota)}</small>` : ""}`, d == null ? "—" : tabNum(d), tabHorasTxt(ms)]))
+    (filas.length ? tabTabla(["Persona", "Días", "Horas"], filas.map(([p, ms, d, nota]) => [`${esc(nomCorto(p))}${nota ? `<small class="tab-nota">${esc(nota)}</small>` : ""}`, d == null ? "—" : tabNum(d), tabHorasTxt(ms)]))
       : `<p class="vacio">Nadie marcó llegada en estas fechas. Se marca desde Hoy, con "Llegué".</p>`)
     + (viejo ? `<p class="hint">Los fichajes se ven de los últimos 40 días.</p>` : ""));
 }
@@ -395,14 +440,18 @@ function tabCss() {
 .tab .tab-rango label{display:flex;flex-direction:column;gap:4px;font-size:var(--t-xs);color:var(--mute);flex:1 1 140px}
 .tab .tab-rango .chip{flex:0 0 auto}
 .tab .kpi .big{font-size:clamp(28px,6vw,40px);font-weight:600;line-height:1.1;margin:2px 0;letter-spacing:-.015em}
-.tab .kpi .lab{display:block;color:var(--mute);font-size:var(--t-s)}
+.tab .kpi .lab{display:block;color:var(--mute);font-size:var(--t-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .kpi .lab small{font-size:var(--t-xs);color:var(--faint,var(--mute))}
+.tab .tab-otra{min-height:48px;width:100%;margin-top:var(--s2)}
 .tab .tab-cmp{display:block;font-size:var(--t-s);color:var(--ink);margin-top:2px}
 .tab .tab-cmp small{color:var(--mute);font-size:var(--t-xs)}
 .tab .tab-fijas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surf);border-radius:var(--r2);overflow:hidden;box-shadow:var(--sombra);margin-top:var(--s3)}
-@media (min-width:720px){.tab .tab-fijas{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tab .tab-fijas.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tab .tab-fijas.n3>div{padding:var(--s3)}
+@media (min-width:720px){.tab .tab-fijas.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.tab .tab-fijas.n3>div{padding:var(--s3) var(--s4)}}
 .tab .tab-fijas>div{padding:var(--s3) var(--s4);box-shadow:inset 1px 0 0 var(--line),inset 0 1px 0 var(--line)}
 .tab .tab-fijas span{display:block;color:var(--mute);font-size:var(--t-xs)}
-.tab .tab-fijas b{display:block;font-size:19px;font-weight:600}
+.tab .tab-fijas b{display:block;font-size:clamp(15px,4.4vw,19px);font-weight:600;white-space:nowrap}
 .tab .tab-fijas small{color:var(--mute)}
 .tab .tab-rk li{padding-top:10px;padding-bottom:10px}
 .tab .tab-rk .ls{flex:1;min-width:0}
@@ -412,6 +461,31 @@ function tabCss() {
 .tab .tab-rk .r{text-align:right;white-space:nowrap;flex:none}
 .tab .tab-rk .r small{display:block;color:var(--mute)}
 .tab td:first-child{min-width:7.5em}
+.tab .tab-c{container-type:inline-size}
+.tab .tab-tabla td.n,.tab .tab-tabla th.n{white-space:nowrap}
+@container (max-width:519px){
+  .tab .tab-tabla.apila{background:none;overflow:visible}
+  .tab .tab-tabla.apila table,.tab .tab-tabla.apila tbody,.tab .tab-tabla.apila tr,.tab .tab-tabla.apila td{display:block;width:auto}
+  .tab .tab-tabla.apila tr:first-child{display:none}
+  .tab .tab-tabla.apila tr{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+  .tab .tab-tabla.apila td{border:0;padding:2px 0;min-width:0}
+  .tab .tab-tabla.apila td:first-child{font-weight:600;color:var(--ink)}
+  .tab .tab-tabla.apila td.n{display:flex;justify-content:space-between;gap:var(--s3);text-align:right}
+  .tab .tab-tabla.apila td.n::before{content:attr(data-l);color:var(--mute);text-align:left;font-weight:400}
+}
+.tab .tab-graf .tab-col{display:none}
+.tab .tab-filas{list-style:none;margin:var(--s2) 0;padding:0;display:grid;gap:6px}
+.tab .tab-filas li{display:grid;grid-template-columns:minmax(4.2em,auto) 1fr auto;align-items:center;gap:var(--s2);font-size:13px;min-height:24px}
+.tab .tab-filas .k{color:var(--mute);white-space:nowrap}
+.tab .tab-filas .b{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.tab .tab-filas .b i{display:block;height:100%;border-radius:5px;background:var(--ink);opacity:.42}
+.tab .tab-filas .v{min-width:5.6em;text-align:right;color:var(--ink);white-space:nowrap}
+.tab .tab-filas .pico .b i{opacity:.9}
+.tab .tab-filas .pico .v,.tab .tab-filas .pico .k{font-weight:600;color:var(--ink)}
+@container (min-width:400px){.tab .g-s .tab-col{display:block}.tab .g-s .tab-filas{display:none}}
+@container (min-width:760px){.tab .g-m .tab-col{display:block}.tab .g-m .tab-filas{display:none}}
+@container (min-width:620px){.tab .g-l .tab-filas{display:block;columns:2;column-gap:var(--s6,32px)}.tab .g-l .tab-filas li{break-inside:avoid;margin-bottom:6px}}
+@container (min-width:960px){.tab .g-l .tab-filas{columns:3}}
 .tab .tab-nota{display:block;color:var(--mute);font-size:var(--t-xs)}
 .tab .tab-svg{overflow:visible;margin:var(--s2) 0}
 .tab .tab-acc{display:flex;flex-wrap:wrap;gap:var(--s2)}
@@ -429,11 +503,12 @@ function tabCss() {
   .tab .grilla{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .tab .grilla>.tab-ancha{grid-column:1/-1}
   .tab details>summary{display:none}
+  .tab .tab-c{container-type:normal}
 }`;
   document.head.appendChild(st);
 }
 function tabElegir(t) {
-  tabPer.tipo = t;
+  tabPer.tipo = t; tabTanda = 0; tabError = "";
   if (t === "rango" && !tabPer.desde) { tabPer.hasta = HOY(); tabPer.desde = correrDia(HOY(), -13); }
   pintar();
 }
@@ -444,7 +519,7 @@ function tabVerRango() {
   if (d > HOY()) { notificar("Esas fechas todavía no pasaron"); return; }
   if (h > HOY()) h = HOY();
   if (tabDias(d, h).length > 400) { notificar("Elegí hasta 400 días"); return; }
-  tabPer = { tipo: "rango", desde: d, hasta: h };
+  tabPer = { tipo: "rango", desde: d, hasta: h }; tabTanda = 0; tabError = "";
   const f = document.activeElement; if (f && f.blur) f.blur();
   pintar();
 }
@@ -458,25 +533,30 @@ function tabVista() {
     ${tabPer.tipo === "rango" ? `<div class="tab-rango tab-noimp"><label>Desde<input type="date" id="tab-desde" class="mini" max="${HOY()}" value="${esc(r.desde)}"></label>
       <label>Hasta<input type="date" id="tab-hasta" class="mini" max="${HOY()}" value="${esc(r.hasta)}"></label>
       <button class="chip on" onclick="tabVerRango()">Ver</button></div>` : ""}
-    <p class="hint">${esc(r.nombre)}: ${r.n === 1 ? esc(lindo(r.desde)) : "del " + esc(lindo(r.desde)) + " al " + esc(lindo(r.hasta))} (${r.n} día${r.n > 1 ? "s" : ""}). Se compara con ${esc(r.ant)}.</p>`;
+    <p class="hint">${esc(r.nombre)}: ${r.n === 1 ? esc(lindo(r.desde)) : esc(lindo(r.desde)) + " al " + esc(lindo(r.hasta))} (${r.n} día${r.n > 1 ? "s" : ""}). Se compara con ${esc(r.ant)}${r.ant === r.antTxt ? "" : " (" + esc(r.antTxt) + ")"}.</p>`;
   const faltan = tabNecesita().some(([a, b]) => tabFaltan(a, b).length);
   if (faltan) {
-    if (tabError) return cab + `<p class="vacio">${esc(tabError)}</p><button class="btn ghost" onclick="tabError='';tabTraerTodo()">Probar de nuevo</button></div>`;
+    if (tabError) return cab + `<p class="vacio">${esc(tabError)}</p><button class="btn ghost tab-otra" onclick="tabError='';tabTraerTodo()">Probar de nuevo</button></div>`;
+    if (tabTanda) return cab + `<p class="vacio">Faltan armar ${tabNum(tabTanda)} días de estas fechas. Para cuidar las lecturas gratis de la nube se arman de a ${TAB_TANDA} días por vez.</p>
+      <button class="btn tab-otra" onclick="tabTanda=0;tabTraerTodo();pintar()">Armar ${Math.min(tabTanda, TAB_TANDA)} días más</button>
+      <p class="hint">O elegí menos fechas (hasta ${TAB_TANDA} días se ven de una).</p></div>`;
     tabTraerTodo();
     return cab + `<p class="vacio">Trayendo los días anteriores…</p></div>`;
   }
   const dias = tabPeriodo(r.desde, r.hasta), s = tabSumar(dias), a = tabSumar(tabPeriodo(r.antDesde, r.antHasta));
   const tk = s.n ? Math.round(s.ventas / s.n) : 0, tkA = a.n ? Math.round(a.ventas / a.n) : 0;
-  const hoy = HOY(), fija = (lab, d, h) => { const x = tabSumar(tabPeriodo(d, h)); return `<div><span>${lab}</span><b class="tnum">${$$(x.ventas)}</b><small>${tabNum(x.n)} venta${x.n === 1 ? "" : "s"}</small></div>`; };
+  // Las tarjetas chicas no repiten el período que ya está arriba (si elegiste "Esta semana", no sale otra vez).
+  const hoy = HOY(), fijas = [["hoy", "Hoy", hoy, hoy], ["ayer", "Ayer", correrDia(hoy, -1), correrDia(hoy, -1)], ["semana", "Esta semana", lunesDe(hoy), hoy], ["mes", "Este mes", hoy.slice(0, 8) + "01", hoy]]
+    .filter(f => f[0] !== tabPer.tipo && !(f[2] === r.desde && f[3] === r.hasta));
+  const fija = (lab, d, h) => { const x = tabSumar(tabPeriodo(d, h)); return `<div><span>${lab}</span><b class="tnum">${$$(x.ventas)}</b><small>${tabNum(x.n)} venta${x.n === 1 ? "" : "s"}</small></div>`; };
   return cab + `
     <div class="grilla tres">
       <section class="card kpi"><span class="lab">Vendido</span><div class="big tnum">${$$(s.ventas)}</div>${tabComparar(s.ventas, a.ventas, r.ant)}</section>
       <section class="card kpi"><span class="lab">Cantidad de ventas</span><div class="big tnum">${tabNum(s.n)}</div>${tabComparar(s.n, a.n, r.ant, tabNum)}</section>
-      <section class="card kpi"><span class="lab">Ticket promedio <small>(lo que gasta cada cliente)</small></span><div class="big tnum">${s.n ? $$(tk) : "—"}</div>${s.n ? tabComparar(tk, tkA, r.ant) : `<span class="tab-cmp"><small>Sin ventas en estas fechas</small></span>`}</section>
+      <section class="card kpi"><span class="lab" title="Lo que gasta cada cliente, en promedio">Ticket promedio <small>por venta</small></span><div class="big tnum">${s.n ? $$(tk) : "—"}</div>${s.n ? tabComparar(tk, tkA, r.ant) : `<span class="tab-cmp"><small>Sin ventas en estas fechas</small></span>`}</section>
     </div>
     ${s.n ? "" : `<p class="vacio">No hay ventas cargadas en estas fechas. Elegí otras fechas, o cargá las ventas con el botón + de abajo.</p>`}
-    <h2>De un vistazo</h2>
-    <div class="tab-fijas">${fija("Hoy", hoy, hoy)}${fija("Ayer", correrDia(hoy, -1), correrDia(hoy, -1))}${fija("Esta semana", lunesDe(hoy), hoy)}${fija("Este mes", hoy.slice(0, 8) + "01", hoy)}</div>
+    <div class="tab-fijas n${fijas.length}" aria-label="Otros períodos">${fijas.map(f => fija(f[1], f[2], f[3])).join("")}</div>
     <div class="grilla">
       ${r.n > 1 ? tabBloqueDias(dias) : ""}
       ${tabBloqueHoras(s)}
@@ -487,7 +567,7 @@ function tabVista() {
       ${tabBloqueGastos(s, r)}
       ${tabBloqueFaltantes(r)}
       ${tabBloqueEquipo(r)}
-      <section class="card tab-c tab-noimp"><h3>Llevátelo</h3><p class="hint">Planillas para abrir en Excel, o el tablero en papel o PDF.</p>
+      <section class="card tab-c tab-noimp"><h3>Descargar</h3><p class="hint">Planillas para abrir en Excel, o el tablero en papel o PDF.</p>
         <div class="tab-acc"><button class="chip" onclick="tabExportar('ventas')">Ventas (una fila por venta)</button>
         <button class="chip" onclick="tabExportar('dias')">Resumen por día</button>
         <button class="chip" onclick="tabImprimir()">Imprimir o guardar PDF</button></div>
@@ -532,7 +612,11 @@ async function tabExportar(tipo) {
         tabPlata((d.porPago || {}).Efectivo || 0), tabPlata((d.porPago || {}).Transferencia || 0), tabPlata(d.gastos)]));
       nombre = "frigo-resumen-por-dia-" + r.desde + "-al-" + r.hasta + ".csv";
     }
-  } catch (e) { console.error("tablero", e); notificar("No se pudieron traer las ventas. Revisá la conexión."); if (out) out.textContent = ""; return; }
+  } catch (e) {
+    if (e && e.tanda) notificar("Son muchos días sin armar: miralos primero en el tablero, de a " + TAB_TANDA + ".");
+    else { console.error("tablero", e); notificar("Sin señal: no se pudieron traer las ventas. Revisá la conexión."); }
+    if (out) out.textContent = ""; return;
+  }
   const texto = tabCsv(filas);
   window.tabUltimoCsv = { nombre, texto };
   await tabBajar(nombre, texto, out, filas.length - 1);

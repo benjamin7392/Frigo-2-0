@@ -420,7 +420,7 @@ li.stk{gap:10px}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.6";
+const VERSION = "4.7";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -573,7 +573,7 @@ const cargarScript = src => new Promise((ok, mal) => {
 /* ============================================================
    ESTADO
    ============================================================ */
-const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder"];
+const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder","Pink Lemon"];
 // [nombre, cuántos sabores se eligen, en qué se mide ("b" bochas, "l" litros de pote), cuánto]
 const TAM = [["1/4 kg",2,"l",.25],["1/2 kg",3,"l",.5],["1 kg",4,"l",1],["1 bocha",1,"b",1],["2 bochas",2,"b",2],["3 bochas",3,"b",3],
              ["1/4 litro",2,"l",.25],["1/2 litro",3,"l",.5],["1 litro",4,"l",1]];
@@ -623,7 +623,7 @@ function gastoTexto(p) {
   return p.kg ? p.kg + " kg" : "no descuenta helado";
 }
 // Precio que se paga el balde de 10 litros (centavos). Con el rendimiento da el costo de cada pote.
-const costoBalde = () => +ajuste("costoBalde", 3500000) || 0;
+const costoBalde = () => +ajuste("costoBalde", 2400000) || 0;
 // Costo de un producto: el que cargó el dueño, o si no, lo que gasta de balde por el precio del balde.
 const costoDe = p => (p && p.costo > 0) ? p.costo : Math.round(baldesDe(p) * costoBalde());
 // Cuánto descontar de cada sabor por un ítem del ticket o de una venta guardada.

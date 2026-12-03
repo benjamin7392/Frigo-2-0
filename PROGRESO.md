@@ -18,7 +18,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [ ] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
 - [ ] (c) Entrada, salida y horas — `m-turno.js` — 8302
 - [ ] (d) Stock, inventario y mensaje — `m-stock.js` — 8303
-- [ ] (g) Proveedores — `m-proveedores.js` — 8304
+- [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
 - [ ] (f) Tablero y estadísticas — `m-tablero.js` — 8305
 - [ ] (e) Investigación Mercado Pago, avisos con la app cerrada y límites gratis — `docs/INVESTIGACION.md`
 - [x] (h) Ganancia apagada — núcleo
@@ -29,3 +29,6 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 ## Etapa 3
 - [ ] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte
 - [ ] Informe final `INFORME.md`
+
+## Cambios pendientes en el núcleo (se aplican cuando termine el frente de diseño, que edita index.html)
+- [ ] anular(t,id): si es gasto espejo (pagoProv) llamar prvBorrarPago (pedido de proveedores).

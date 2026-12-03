@@ -21,11 +21,12 @@ window.FRIGO = {
             "empleado" vende, cierra caja, marca faltantes y ficha su jornada
             "cadete"   solo marca llegada, salida y viajes
      gps    true        registra los viajes con ubicación
-     nombre  cómo se lo llama en pantalla                                    */
+     nombre  cómo se lo llama en pantalla (y cómo queda guardado en horarios y ventas)
+     corto   (opcional) cómo se lo muestra en la pantalla de turno, ej. "Cami"                                    */
   gente: {
     "benjaes7392@gmail.com": { rol: "dueño",    nombre: "Benja",  gps: false },
     "guegui@frigo.app":      { rol: "empleado", nombre: "Guegui", gps: false },
-    "camila@frigo.app":      { rol: "empleado", nombre: "Camila", gps: true  },
+    "camila@frigo.app":      { rol: "empleado", nombre: "Camila", corto: "Cami", gps: true  },
     "cadete@frigo.app":      { rol: "cadete",   nombre: "Cadete", gps: true  }
   }
 };

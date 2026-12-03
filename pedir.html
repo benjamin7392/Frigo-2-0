@@ -21,41 +21,41 @@
 html{background:var(--bg)}
 body{background:radial-gradient(120% 60% at 50% -10%,var(--bg2),var(--bg) 70%) var(--bg) no-repeat;min-height:100vh}
 html,body{overscroll-behavior:none}
-body{margin:0;color:var(--ink);font:500 19px/1.45 Poppins,system-ui,sans-serif;touch-action:manipulation;-webkit-font-smoothing:antialiased}
+body{margin:0;color:var(--ink);font:500 16px/1.5 Poppins,system-ui,sans-serif;touch-action:manipulation;-webkit-font-smoothing:antialiased}
 main{max-width:520px;margin:0 auto;
   padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
   padding-block:16px calc(130px + env(safe-area-inset-bottom,0px))}
 .logo{display:block;height:72px;width:auto;margin:4px auto 20px}
-h1{font-size:28px;font-weight:600;line-height:1.2;margin:8px 0 6px;text-wrap:balance}
-.ayuda{color:var(--mute);font-size:17px;font-weight:400;margin:0 0 18px}
-.paso{color:var(--mute);font-size:15px;font-weight:400;margin:0}
+h1{font-size:24px;font-weight:600;line-height:1.2;margin:6px 0 8px;text-wrap:balance}
+.ayuda{color:var(--mute);font-size:15px;font-weight:400;margin:0 0 20px}
+.paso{color:var(--mute);font-size:14px;font-weight:400;margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .tnum{font-variant-numeric:tabular-nums}
 .op{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;
-  background:var(--surf);border:0;border-radius:var(--r2);padding:20px 22px;margin-bottom:10px;text-align:left;min-height:88px;
+  background:var(--surf);border:0;border-radius:var(--r2);padding:14px 18px;margin-bottom:10px;text-align:left;min-height:60px;
   box-shadow:inset 0 0 0 2px var(--line),var(--sombra)}
-.op b{font-size:21px;font-weight:600}
+.op b{font-size:17px;font-weight:600}
 .op small{display:block;color:var(--mute);font-size:15px;font-weight:400}
 .op .pre{font-size:21px;font-weight:600;white-space:nowrap}
 .op.on{background:var(--acc-soft);box-shadow:inset 0 0 0 3px var(--acc)}
 .op.on .tic:after{content:"✓";color:var(--acc);font-size:26px;font-weight:700}
 .op[disabled]{opacity:.35}
 .grande{display:block;width:100%;background:var(--acc);color:var(--acc-ink);border:0;border-radius:var(--r1);
-  padding:20px;font-size:21px;font-weight:600;margin-top:6px}
+  padding:16px;font-size:18px;font-weight:600;margin-top:6px}
 .grande[disabled]{opacity:.35}
 .atras{display:block;width:100%;background:none;border:0;border-radius:var(--r1);
   padding:16px;font-size:17px;margin-top:8px;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
 input{width:100%;background:var(--surf);border:0;border-radius:var(--r1);box-shadow:inset 0 0 0 2px var(--line2);
-  padding:18px;font:500 21px Poppins,sans-serif;color:var(--ink)}
+  padding:14px 16px;font:500 17px Poppins,sans-serif;color:var(--ink)}
 input:focus{outline:none;box-shadow:inset 0 0 0 3px var(--ink)}
 input::placeholder{color:var(--faint);font-weight:400}
 .pie{position:fixed;left:0;right:0;bottom:0;background:#0d2858;border-top:1px solid var(--line);
   padding:14px max(20px,env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px))}
 .pie .in{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:14px}
 .pie small{display:block;color:var(--mute);font-size:14px;font-weight:400}
-.pie b{font-size:24px;font-weight:600}
-#pieBtn{width:auto;padding:16px 28px;margin:0}
+.pie b{font-size:21px;font-weight:600}
+#pieBtn{width:auto;padding:14px 26px;margin:0;font-size:17px}
 .listo{text-align:center;padding:16px 0}
 .num{font-size:80px;font-weight:700;color:var(--acc);line-height:1.05;margin:6px 0 10px;letter-spacing:-.02em}
 .res{background:var(--surf);border-radius:var(--r2);padding:18px 20px;text-align:left;margin:18px 0;box-shadow:var(--sombra)}
@@ -72,13 +72,42 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .corto{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;z-index:60}
 .corto.ver{opacity:1;transform:translate(-50%,0)}
 .bloque-centro{display:block;text-align:center;color:var(--mute)}
-.etq{display:block;margin:0 0 8px;color:var(--ink);font-weight:600}
+.etq{display:block;margin:0 0 8px;font-size:15px;color:var(--ink);font-weight:600}
 .etq.espacio{margin-top:22px}
 .pagos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pagos .op{min-height:76px;padding:16px 18px;margin:0}
-.pagos .op b{font-size:19px}
+.pagos .op{min-height:60px;padding:14px 16px;margin:0}
 .ticket{background:#fffdf7;color:#1b2433;border-radius:var(--r1);padding:18px 18px 20px;margin:4px 0 6px;
-  font:500 16px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:hidden}
+  font:500 14px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:hidden}
+
+/* 5.4: lista de productos con cantidades, carrito y gustos en grilla. */
+.grupo{font-size:13px;font-weight:600;color:var(--faint);letter-spacing:.02em;margin:26px 0 10px}
+.grupo.sin-arriba{margin-top:0}
+.prod{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surf);border-radius:var(--r1);
+  padding:12px 12px 12px 16px;margin-bottom:8px;min-height:64px;box-shadow:inset 0 0 0 1px var(--line)}
+.prod.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.prod .nom{min-width:0}
+.prod .nom b{display:block;font-size:16px;font-weight:600}
+.prod .nom small{display:block;color:var(--mute);font-size:14px;font-weight:400}
+.paso-n{display:flex;align-items:center;gap:6px;flex:none}
+.paso-n b{min-width:28px;text-align:center;font-size:18px}
+.mm{width:46px;height:46px;border-radius:50%;border:0;background:var(--surf2);color:var(--ink);font-size:24px;line-height:1;font-weight:600;flex:none}
+.mm.solo{background:var(--acc);color:var(--acc-ink)}
+.btn-gustos{flex:none;border:0;border-radius:999px;background:var(--acc);color:var(--acc-ink);padding:12px 16px;font-size:15px;font-weight:600;min-height:46px}
+.carrito{background:var(--surf);border-radius:var(--r2);padding:16px 16px 10px;margin:0 0 6px;box-shadow:inset 0 0 0 2px var(--acc-soft)}
+.lin{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.lin:first-of-type{border-top:0}
+.lin b{font-size:15px;font-weight:600}
+.lin small{display:block;color:var(--mute);font-size:13px;font-weight:400;margin-top:2px}
+.lin .der{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.quitar{background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:6px 0;min-height:32px}
+.lin.tot b{font-size:17px}
+.sabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sab{background:var(--surf);border:0;border-radius:var(--r1);padding:12px 12px;min-height:56px;text-align:left;font-size:15px;font-weight:500;
+  box-shadow:inset 0 0 0 1px var(--line)}
+.sab.on{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc);font-weight:600}
+.sab.on:before{content:"✓ ";color:var(--acc)}
+.sab[disabled]{opacity:.35}
+.sab small{display:block;font-size:12px;color:var(--mute);font-weight:400}
 </style>
 </head>
 <body>
@@ -98,58 +127,70 @@ const pad = n => String(n).padStart(2, "0");
 const HOY = () => { const d = new Date(Date.now() - 6 * 3600000); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 
 let bd = null, P = [], S = [], agotados = [];
-// 5.3: el pedido se arma en 4 pasos y se manda como ticket por WhatsApp al número del local.
-// No se guarda nada en la nube: el pedido llega al WhatsApp de Frigo y ahí se atiende.
-const PASOS = 4;
-let paso = "que", elegido = null, sabores = [], ultimoPaso = null;
+// 5.4: carrito. Se pueden sumar varios productos (con cantidad), cada pote con sus gustos.
+// El pedido sale como ticket por WhatsApp al número del local; no se guarda nada en la nube.
+const PASOS = 3;
+const GRUPOS = ["Helados", "Achilata", "Palitos", "Premium", "Tortas", "Promos", "Otros"];
+let paso = "armar", ultimoPaso = null;
+let carrito = [];            // { k, id, n, p, c, s:[] }  k = clave de la línea
+let armando = null, sabores = [];   // producto al que se le están eligiendo gustos
 let datos = { nombre: "", direccion: "", pago: "" };
+let kSig = 1;
 
 const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder","Pink Lemon"];
+const alfa = (a, b) => a.localeCompare(b, "es", { sensitivity: "base" });
+
+const total = () => carrito.reduce((t, x) => t + x.p * x.c, 0);
+const unidades = () => carrito.reduce((t, x) => t + x.c, 0);
+const cantDe = id => (carrito.find(x => x.id === id && !x.s.length) || { c: 0 }).c;
 
 function pintar() {
   const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
-  let pie = false, txtBtn = "Seguir", puede = false, total = elegido ? elegido.precio : 0;
+  let pie = false, txtBtn = "Seguir", puede = false, txtPie = "", totPie = total();
   const nPaso = n => `<p class="paso">Paso ${n} de ${PASOS}</p>`;
 
-  if (paso === "que") {
-    h += nPaso(1) + `<h1>¿Qué querés llevar?</h1>
-      <p class="ayuda">Tocá lo que quieras pedir.</p>`;
+  if (paso === "armar") {
+    h += nPaso(1) + `<h1>Armá tu pedido</h1>
+      <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
+    if (carrito.length) h += resumenCarrito();
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
-    P.filter(p => p.linea !== "Extras").forEach(p => { h += `<button class="op${elegido && elegido.id === p.id ? " on" : ""}" onclick="elegir('${esc(p.id)}')">
-      <span><b>${esc(p.nombre)}</b>${p.mx ? `<small>Hasta ${p.mx} gusto${p.mx > 1 ? "s" : ""}</small>` : ""}</span>
-      <span class="pre">${$$(p.precio)}</span></button>`; });
-    pie = !!elegido; puede = !!elegido;
+    const vis = P.filter(p => p.linea !== "Extras");
+    const grupos = [...GRUPOS.filter(g => vis.some(p => p.linea === g)), ...new Set(vis.map(p => p.linea || "Otros").filter(g => !GRUPOS.includes(g)))];
+    grupos.forEach(g => {
+      h += `<h2 class="grupo">${esc(g)}</h2>`;
+      vis.filter(p => (p.linea || "Otros") === g).forEach(p => { h += filaProducto(p); });
+    });
+    pie = true; puede = carrito.length > 0;
+    txtPie = carrito.length ? unidades() + (unidades() === 1 ? " producto" : " productos") : "Tu pedido";
 
   } else if (paso === "gustos") {
-    const faltan = elegido.mx - sabores.length;
-    h += nPaso(2) + `<h1>¿Qué gustos?</h1>
-      <p class="ayuda">${!sabores.length ? `Elegí hasta ${elegido.mx} gusto${elegido.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Seguir.` : "Listo. Tocá Seguir."}</p>`;
-    // Siempre de la A a la Z (los que no hay quedan en su lugar, marcados).
-    MENU.map((s, i) => [s, i]).sort((a, b) => a[0].localeCompare(b[0], "es", { sensitivity: "base" })).forEach(([s, i]) => {
-      const no = agotados.includes(s);
-      h += `<button class="op${sabores.includes(s) ? " on" : ""}" ${no ? "disabled" : ""} onclick="tocarGusto(${i})">
-        <span><b>${esc(s)}</b>${no ? `<small>Hoy no hay</small>` : ""}</span><span class="tic"></span></button>`;
+    const faltan = armando.mx - sabores.length;
+    h += `<p class="paso">${esc(armando.nombre)} · ${$$(armando.precio)}</p><h1>Elegí los gustos</h1>
+      <p class="ayuda">${!sabores.length ? `Hasta ${armando.mx} gusto${armando.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Agregar.` : "Listo. Tocá Agregar."}</p>
+      <div class="sabs">`;
+    MENU.map((s, i) => [s, i]).sort((x, y) => alfa(x[0], y[0])).forEach(([s, i]) => {
+      const no = agotados.includes(s), on = sabores.includes(s);
+      h += `<button class="sab${on ? " on" : ""}" ${no ? "disabled" : ""} aria-pressed="${on}" onclick="tocarGusto(${i})">
+        ${esc(s)}${no ? `<small>Hoy no hay</small>` : ""}</button>`;
     });
-    h += `<button class="atras" onclick="volver()">Volver atrás</button>`;
-    pie = true; puede = sabores.length >= 1;
+    h += `</div><button class="atras" onclick="cancelarGustos()">Cancelar</button>`;
+    pie = true; puede = sabores.length >= 1; txtBtn = "Agregar"; txtPie = armando.nombre; totPie = armando.precio;
 
   } else if (paso === "datos") {
-    h += nPaso(3) + `<h1>Tus datos</h1>
-      <label class="ayuda etq" for="nombre">Nombre</label>
+    h += nPaso(2) + `<h1>Tus datos</h1>
+      <label class="etq" for="nombre">Nombre</label>
       <input id="nombre" value="${esc(datos.nombre)}" placeholder="Tu nombre" autocomplete="name" maxlength="60" oninput="datos.nombre=this.value;revisar()">
-      <label class="ayuda etq espacio" for="dir">Dirección</label>
+      <label class="etq espacio" for="dir">Dirección</label>
       <input id="dir" value="${esc(datos.direccion)}" placeholder="Calle y número" autocomplete="street-address" maxlength="120" oninput="datos.direccion=this.value;revisar()">
-      <p class="ayuda etq espacio" id="tPago">¿Cómo pagás?</p>
+      <p class="etq espacio" id="tPago">¿Cómo pagás?</p>
       <div class="pagos" role="group" aria-labelledby="tPago">
-        <button class="op${datos.pago === "Efectivo" ? " on" : ""}" aria-pressed="${datos.pago === "Efectivo"}" onclick="pagar('Efectivo')"><b>Efectivo</b><span class="tic"></span></button>
-        <button class="op${datos.pago === "Transferencia" ? " on" : ""}" aria-pressed="${datos.pago === "Transferencia"}" onclick="pagar('Transferencia')"><b>Transferencia</b><span class="tic"></span></button>
+        ${["Efectivo", "Transferencia"].map(f => `<button class="op${datos.pago === f ? " on" : ""}" aria-pressed="${datos.pago === f}" onclick="pagar('${f}')"><b>${f}</b><span class="tic"></span></button>`).join("")}
       </div>
       <button class="atras" onclick="volver()">Volver atrás</button>`;
-    pie = true; puede = completo();
+    pie = true; puede = completo(); txtPie = unidades() + (unidades() === 1 ? " producto" : " productos");
 
   } else {
-    // Paso 4: el ticket escrito y un solo botón, a WhatsApp de Frigo.
-    h += nPaso(4) + `<h1>Tu pedido</h1>
+    h += nPaso(3) + `<h1>Tu pedido</h1>
       <p class="ayuda">Revisalo y mandalo. Se abre WhatsApp con el pedido ya escrito: solo tocá <b>Enviar</b>.</p>
       <pre class="ticket">${esc(ticket())}</pre>
       ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>`
@@ -159,33 +200,70 @@ function pintar() {
 
   a.innerHTML = h;
   $("#pie").hidden = !pie;
-  if (pie) { $("#pieTot").textContent = $$(total); $("#pieBtn").textContent = txtBtn; $("#pieBtn").disabled = !puede;
-    $("#pieTxt").textContent = elegido ? elegido.nombre : "Tu pedido"; }
-  // Solo se vuelve arriba al cambiar de paso (no al tocar un gusto en una lista larga).
+  if (pie) { $("#pieTot").textContent = $$(totPie); $("#pieBtn").textContent = txtBtn; $("#pieBtn").disabled = !puede;
+    $("#pieTxt").textContent = txtPie; }
   if (paso !== ultimoPaso) { window.scrollTo(0, 0); ultimoPaso = paso; }
+}
+
+function filaProducto(p) {
+  const id = esc(p.id), info = `<span class="nom"><b>${esc(p.nombre)}</b><small>${$$(p.precio)}${p.mx ? ` · hasta ${p.mx} gusto${p.mx > 1 ? "s" : ""}` : ""}</small></span>`;
+  if (p.mx) {
+    const n = carrito.filter(x => x.id === p.id).length;
+    return `<div class="prod">${info}<button class="btn-gustos" onclick="elegirGustos('${id}')">${n ? "Agregar otro" : "Elegir gustos"}</button></div>`;
+  }
+  const c = cantDe(p.id);
+  return `<div class="prod${c ? " on" : ""}">${info}
+    ${c ? `<span class="paso-n"><button class="mm" aria-label="Uno menos de ${esc(p.nombre)}" onclick="sumar('${id}',-1)">−</button>
+      <b class="tnum" aria-live="polite">${c}</b>
+      <button class="mm" aria-label="Uno más de ${esc(p.nombre)}" onclick="sumar('${id}',1)">+</button></span>`
+      : `<button class="mm solo" aria-label="Agregar ${esc(p.nombre)}" onclick="sumar('${id}',1)">+</button>`}</div>`;
+}
+
+function resumenCarrito() {
+  return `<section class="carrito" aria-label="Lo que llevás">
+    <h2 class="grupo sin-arriba">Lo que llevás</h2>
+    ${carrito.map(x => `<div class="lin">
+      <span><b>${x.c} x ${esc(x.n)}</b>${x.s.length ? `<small>${esc(x.s.join(", "))}</small>` : ""}</span>
+      <span class="der"><b class="tnum">${$$(x.p * x.c)}</b><button class="quitar" onclick="quitar(${x.k})">Quitar</button></span></div>`).join("")}
+    <div class="lin tot"><b>Total</b><b class="tnum">${$$(total())}</b></div>
+  </section>`;
+}
+
+function sumar(id, d) {
+  const p = P.find(x => x.id === id); if (!p) return;
+  let l = carrito.find(x => x.id === id && !x.s.length);
+  if (!l) { if (d < 0) return; l = { k: kSig++, id, n: p.nombre, p: p.precio, c: 0, s: [] }; carrito.push(l); }
+  l.c = Math.min(99, l.c + d);
+  if (l.c <= 0) carrito = carrito.filter(x => x !== l);
+  pintar();
+}
+function quitar(k) { carrito = carrito.filter(x => x.k !== k); pintar(); }
+function elegirGustos(id) { armando = P.find(p => p.id === id); if (!armando) return; sabores = []; paso = "gustos"; pintar(); }
+function cancelarGustos() { armando = null; sabores = []; paso = "armar"; pintar(); }
+function tocarGusto(i) {
+  const s = MENU[i], k = sabores.indexOf(s);
+  if (k >= 0) sabores.splice(k, 1);
+  else if (sabores.length >= armando.mx) { avisoCorto("Ya elegiste " + armando.mx + ". Tocá uno para sacarlo."); return; }
+  else sabores.push(s);
+  pintar();
 }
 
 const completo = () => datos.nombre.trim().length > 1 && datos.direccion.trim().length > 3 && !!datos.pago;
 function revisar() { if ($("#pieBtn")) $("#pieBtn").disabled = !completo(); }
 function pagar(f) { datos.pago = f; pintar(); }
 
-function elegir(id) { elegido = P.find(p => p.id === id); sabores = []; pintar(); }
-function tocarGusto(i) {
-  const s = MENU[i], k = sabores.indexOf(s);
-  if (k >= 0) sabores.splice(k, 1);
-  else if (sabores.length >= elegido.mx) { avisoCorto("Ya elegiste " + elegido.mx + ". Tocá uno para sacarlo."); return; }
-  else sabores.push(s);
-  pintar();
-}
 function siguiente() {
-  if (paso === "que") paso = elegido.mx ? "gustos" : "datos";
-  else if (paso === "gustos") paso = "datos";
+  if (paso === "gustos") {
+    if (!sabores.length) return;
+    carrito.push({ k: kSig++, id: armando.id, n: armando.nombre, p: armando.precio, c: 1, s: sabores.slice().sort(alfa) });
+    armando = null; sabores = []; paso = "armar";
+    avisoCorto("Agregado al pedido");
+  } else if (paso === "armar") { if (!carrito.length) return; paso = "datos"; }
   else if (paso === "datos") { if (!completo()) return; paso = "ticket"; }
   pintar();
 }
 function volver() {
-  if (paso === "gustos") paso = "que";
-  else if (paso === "datos") paso = elegido.mx ? "gustos" : "que";
+  if (paso === "datos") paso = "armar";
   else if (paso === "ticket") paso = "datos";
   pintar();
 }
@@ -193,16 +271,17 @@ function volver() {
 const whatsapp = () => String((window.FRIGO && window.FRIGO.whatsapp) || "").replace(/\D/g, "");
 const RAYA = "------------------------------";
 function ticket() {
-  const d = new Date();
-  const lim = s => s.trim().replace(/\s+/g, " ");
+  const d = new Date(), lim = s => s.trim().replace(/\s+/g, " ");
+  const lineas = [];
+  carrito.forEach(x => {
+    lineas.push(x.c + " x " + x.n + "  " + $$(x.p * x.c));
+    x.s.forEach(s => lineas.push("   - " + s));
+  });
   return [
     "PEDIDO FRIGO",
     pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + "  " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + " hs",
-    RAYA,
-    "1 x " + elegido.nombre + "  " + $$(elegido.precio),
-    ...(sabores.length ? ["Gustos:", ...sabores.slice().sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" })).map(s => "  - " + s)] : []),
-    RAYA,
-    "TOTAL: " + $$(elegido.precio),
+    RAYA, ...lineas, RAYA,
+    "TOTAL: " + $$(total()),
     RAYA,
     "Nombre: " + lim(datos.nombre),
     "Dirección: " + lim(datos.direccion),
@@ -215,7 +294,7 @@ function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + enco
 
 function avisoCorto(t) {
   let e = $("#corto"); if (!e) { e = document.createElement("div"); e.id = "corto"; e.className = "corto"; e.setAttribute("role", "status"); document.body.appendChild(e); }
-  e.textContent = t; e.classList.add("ver"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("ver"), 2600);
+  e.textContent = t; e.classList.add("ver"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("ver"), 2200);
 }
 
 (async function arrancar() {

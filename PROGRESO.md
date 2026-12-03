@@ -17,7 +17,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 ## Etapa 1 — frentes en paralelo (puertos de prueba) — EN CURSO, 7 agentes
 - [ ] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
 - [x] (c) Entrada, salida y horas — `m-turno.js` — 8302 (43/43 pruebas)
-- [ ] (d) Stock, inventario y mensaje — `m-stock.js` — 8303
+- [x] (d) Stock, inventario y mensaje — `m-stock.js` — 8303 (73/73 pruebas)
 - [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
 - [ ] (f) Tablero y estadísticas — `m-tablero.js` — 8305
 - [ ] (e) Investigación Mercado Pago, avisos con la app cerrada y límites gratis — `docs/INVESTIGACION.md`
@@ -36,3 +36,6 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [ ] fichar(): por: quien; salir(): salidaPor: quien.
 - [ ] Menú: "turno" como pestaña; sacar padre turno->mas; ocultar fila "personal" para el dueño (la reemplaza Horas).
 - [ ] vPersonal suma horas de turnos abiertos hasta ahora: no mostrarla al dueño (usa Horas).
+- [ ] vHoy: sacar la línea urgente "Sin stock: …" (la reemplaza el bloque de stock).
+- [ ] avisarSinStock: ir a stkIrFalta() si existe.
+- [ ] Sacar vCompras/textoCompra/sugerencias/cambiarCompra sin uso (opcional).

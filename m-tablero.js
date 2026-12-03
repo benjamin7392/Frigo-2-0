@@ -172,7 +172,7 @@ function tabBarras(datos, { alto = 170, fmt = $$, nombre = "" } = {}) {
   const cada = n > 16 ? Math.ceil(n / 10) : 1;
   const iPico = datos.findIndex(d => d.v === max);
   const cuerpo = datos.map((d, i) => {
-    const h = d.v ? Math.max(2, d.v / max * util) : 0, x = i * paso + hueco / 2, w = paso - hueco, y = tope + util - h, cx = x + w / 2;
+    const w = Math.min(paso - hueco, 7), h = d.v ? Math.max(2, d.v / max * util) : 0, x = i * paso + (paso - w) / 2, y = tope + util - h, cx = x + w / 2;
     const anc = i === 0 && n > 3 ? "start" : i === n - 1 && n > 3 ? "end" : "middle", tx = anc === "start" ? x : anc === "end" ? x + w : cx;
     return `<g><title>${esc(d.t || d.k)}: ${esc(fmt(d.v))}${d.n != null ? " · " + d.n + " venta" + (d.n === 1 ? "" : "s") : ""}</title>`
       + `<rect x="${(i * paso).toFixed(2)}%" y="0" width="${paso.toFixed(2)}%" height="${alto - pie}" fill="transparent"/>`
@@ -309,7 +309,7 @@ function tabBloqueFaltantes(r) {
   else if (frec === undefined) frecHtml = `<p class="vacio">Cargando…</p>`;
   else {
     const f = (frec || []).map(x => Array.isArray(x) ? [x[0], +x[1] || 0] : [nombreDe(x), +(x.veces ?? x.n ?? x.cant ?? 0)]).filter(x => x[0]).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    frecHtml = f.length ? `<h2>Lo que falta más seguido</h2>${tabRanking(f.map(([n, v]) => [n, v, tabNum(v) + " vez" + (v === 1 ? "" : "es")]), f[0][1])}`
+    frecHtml = f.length ? `<h2>Lo que falta más seguido</h2>${tabRanking(f.map(([n, v]) => [n, v, tabNum(v) + (v === 1 ? " vez" : " veces")]), f[0][1])}`
       : `<p class="hint">En estas fechas no se marcó nada como faltante.</p>`;
     if (r.desde < correrDia(HOY(), -40)) frecHtml += `<p class="hint">Lo que faltó se cuenta de los últimos 40 días.</p>`;
   }
@@ -387,7 +387,7 @@ function tabCss() {
 .tab .tab-c h2{margin:var(--s4) 0 var(--s2)}
 :where(.tab) .grilla{display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr);margin-top:var(--s3)}
 @media (min-width:720px){:where(.tab) .grilla{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (min-width:1280px){:where(.tab) .grilla.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:720px){:where(.tab) .grilla.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tab .grilla>.card{margin:0;min-width:0}
 @media (min-width:720px){.tab .grilla>.tab-ancha{grid-column:1/-1}}
 .tab .tab-fil{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s3)}
@@ -411,6 +411,7 @@ function tabCss() {
 .tab .tab-rk .barra i{display:block;height:100%;border-radius:4px;background:var(--ink);opacity:.55}
 .tab .tab-rk .r{text-align:right;white-space:nowrap;flex:none}
 .tab .tab-rk .r small{display:block;color:var(--mute)}
+.tab td:first-child{min-width:7.5em}
 .tab .tab-nota{display:block;color:var(--mute);font-size:var(--t-xs)}
 .tab .tab-svg{overflow:visible;margin:var(--s2) 0}
 .tab .tab-acc{display:flex;flex-wrap:wrap;gap:var(--s2)}
@@ -420,6 +421,7 @@ function tabCss() {
   body:has(.tab) nav,body:has(.tab) header,body:has(.tab) .volver,body:has(.tab) .tab-noimp,body:has(.tab) #toast,body:has(.tab) #capa,
   body:has(.tab) .pie,body:has(.tab) aside,body:has(.tab) #avisos{display:none!important}
   html:has(.tab),body:has(.tab){background:#fff!important}
+  body:has(.tab){padding:0!important}
   #app:has(.tab){--ink:#111;--mute:#555;--faint:#777;--line:#d5d5d5;--line2:#bbb;--surf:#fff;--surf2:#f3f3f3;--entra:#111;--sale:#111;--sombra:none;color:#111}
   main:has(.tab){max-width:none!important;padding:0!important;margin:0!important}
   .tab .card,.tab .tab-fijas,.tab .list,.tab .scroll{box-shadow:none!important;border:1px solid #d5d5d5}

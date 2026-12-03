@@ -72,6 +72,13 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .corto{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;z-index:60}
 .corto.ver{opacity:1;transform:translate(-50%,0)}
 .bloque-centro{display:block;text-align:center;color:var(--mute)}
+.etq{display:block;margin:0 0 8px;color:var(--ink);font-weight:600}
+.etq.espacio{margin-top:22px}
+.pagos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pagos .op{min-height:76px;padding:16px 18px;margin:0}
+.pagos .op b{font-size:19px}
+.ticket{background:#fffdf7;color:#1b2433;border-radius:var(--r1);padding:18px 18px 20px;margin:4px 0 6px;
+  font:500 16px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;overflow:hidden}
 </style>
 </head>
 <body>
@@ -91,31 +98,32 @@ const pad = n => String(n).padStart(2, "0");
 const HOY = () => { const d = new Date(Date.now() - 6 * 3600000); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 
 let bd = null, P = [], S = [], agotados = [];
-// Envíos a domicilio: se apagan desde config.js (envios: false). Sin envíos, todo es "lo paso a buscar".
-const ENVIOS = !(window.FRIGO && window.FRIGO.envios === false), PASOS = ENVIOS ? 4 : 3;
-let paso = "que", elegido = null, sabores = [], entrega = null, ultimoPaso = null, estadoPedido = "nuevo";
-let datos = { nombre: "", telefono: "", direccion: "" }, numero = null, enviando = false;
+// 5.3: el pedido se arma en 4 pasos y se manda como ticket por WhatsApp al número del local.
+// No se guarda nada en la nube: el pedido llega al WhatsApp de Frigo y ahí se atiende.
+const PASOS = 4;
+let paso = "que", elegido = null, sabores = [], ultimoPaso = null;
+let datos = { nombre: "", direccion: "", pago: "" };
 
 const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder","Pink Lemon"];
 
 function pintar() {
   const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
   let pie = false, txtBtn = "Seguir", puede = false, total = elegido ? elegido.precio : 0;
+  const nPaso = n => `<p class="paso">Paso ${n} de ${PASOS}</p>`;
 
   if (paso === "que") {
-    h += `<p class="paso">Paso 1 de ${PASOS}</p><h1>¿Qué querés llevar?</h1>
+    h += nPaso(1) + `<h1>¿Qué querés llevar?</h1>
       <p class="ayuda">Tocá lo que quieras pedir.</p>`;
-    if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Llamanos y te atendemos.</p>`;
-    P.filter(p => p.linea !== "Extras").forEach(p => { h += `<button class="op${elegido && elegido.id === p.id ? " on" : ""}" onclick="elegir('${p.id}')">
+    if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
+    P.filter(p => p.linea !== "Extras").forEach(p => { h += `<button class="op${elegido && elegido.id === p.id ? " on" : ""}" onclick="elegir('${esc(p.id)}')">
       <span><b>${esc(p.nombre)}</b>${p.mx ? `<small>Hasta ${p.mx} gusto${p.mx > 1 ? "s" : ""}</small>` : ""}</span>
       <span class="pre">${$$(p.precio)}</span></button>`; });
     pie = !!elegido; puede = !!elegido;
 
   } else if (paso === "gustos") {
     const faltan = elegido.mx - sabores.length;
-    h += `<p class="paso">Paso 2 de ${PASOS}</p><h1>¿Qué gustos?</h1>
+    h += nPaso(2) + `<h1>¿Qué gustos?</h1>
       <p class="ayuda">${!sabores.length ? `Elegí hasta ${elegido.mx} gusto${elegido.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Seguir.` : "Listo. Tocá Seguir."}</p>`;
-    // Los que hoy no hay van al final, para no tener que pasarlos de largo.
     // Siempre de la A a la Z (los que no hay quedan en su lugar, marcados).
     MENU.map((s, i) => [s, i]).sort((a, b) => a[0].localeCompare(b[0], "es", { sensitivity: "base" })).forEach(([s, i]) => {
       const no = agotados.includes(s);
@@ -125,42 +133,28 @@ function pintar() {
     h += `<button class="atras" onclick="volver()">Volver atrás</button>`;
     pie = true; puede = sabores.length >= 1;
 
-  } else if (paso === "donde") {
-    h += `<p class="paso">Paso 3 de 4</p><h1>¿Lo pasás a buscar?</h1>
-      <p class="ayuda">Elegí una de las dos.</p>
-      <button class="op${entrega === "retira" ? " on" : ""}" onclick="entrega='retira';pintar()">
-        <span><b>Lo paso a buscar</b><small>Vas vos al local</small></span><span class="tic"></span></button>
-      <button class="op${entrega === "lleva" ? " on" : ""}" onclick="entrega='lleva';pintar()">
-        <span><b>Me lo traen</b><small>Te lo llevamos a tu casa. Envío sin cargo.</small></span><span class="tic"></span></button>
-      <button class="atras" onclick="volver()">Volver atrás</button>`;
-    pie = true; puede = !!entrega;
-
   } else if (paso === "datos") {
-    h += `<p class="paso">Paso ${PASOS} de ${PASOS}</p><h1>¿Cómo te llamás?</h1>
-      <p class="ayuda">Para saber de quién es el pedido.</p>
-      <input id="nombre" aria-label="Tu nombre" value="${esc(datos.nombre)}" placeholder="Tu nombre" autocomplete="name" oninput="datos.nombre=this.value;revisar()">
-      <p class="ayuda espacio">Tu teléfono, por si necesitamos llamarte.</p>
-      <input id="tel" aria-label="Tu teléfono" value="${esc(datos.telefono)}" placeholder="Teléfono" inputmode="tel" autocomplete="tel" oninput="datos.telefono=this.value;revisar()">
-      ${entrega === "lleva" ? `<p class="ayuda espacio">¿A qué dirección te lo llevamos?</p>
-      <input id="dir" aria-label="Dirección" value="${esc(datos.direccion)}" placeholder="Calle y número" autocomplete="street-address" oninput="datos.direccion=this.value;revisar()">` : ""}
+    h += nPaso(3) + `<h1>Tus datos</h1>
+      <label class="ayuda etq" for="nombre">Nombre</label>
+      <input id="nombre" value="${esc(datos.nombre)}" placeholder="Tu nombre" autocomplete="name" maxlength="60" oninput="datos.nombre=this.value;revisar()">
+      <label class="ayuda etq espacio" for="dir">Dirección</label>
+      <input id="dir" value="${esc(datos.direccion)}" placeholder="Calle y número" autocomplete="street-address" maxlength="120" oninput="datos.direccion=this.value;revisar()">
+      <p class="ayuda etq espacio" id="tPago">¿Cómo pagás?</p>
+      <div class="pagos" role="group" aria-labelledby="tPago">
+        <button class="op${datos.pago === "Efectivo" ? " on" : ""}" aria-pressed="${datos.pago === "Efectivo"}" onclick="pagar('Efectivo')"><b>Efectivo</b><span class="tic"></span></button>
+        <button class="op${datos.pago === "Transferencia" ? " on" : ""}" aria-pressed="${datos.pago === "Transferencia"}" onclick="pagar('Transferencia')"><b>Transferencia</b><span class="tic"></span></button>
+      </div>
       <button class="atras" onclick="volver()">Volver atrás</button>`;
-    pie = true; txtBtn = enviando ? "Enviando…" : "Hacer el pedido"; puede = listoParaPedir() && !enviando;
+    pie = true; puede = completo();
 
   } else {
-    h += `<div class="listo">
-      <div class="aviso">${esc(datos.nombre.split(" ")[0] || "")}, ${TXT_ESTADO[estadoPedido] || TXT_ESTADO.nuevo}</div>
-      <p class="ayuda sin-margen">Tu número de pedido es</p>
-      <div class="num tnum">${numero}</div>
-      <p class="ayuda">${entrega === "retira" ? "Decí este número cuando llegues al local." : "Te lo llevamos a " + esc(datos.direccion) + ". Envío sin cargo."}</p>
-      ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener">Mandar el pedido por WhatsApp</a>
-      <p class="ayuda chico">Se abre WhatsApp con tu pedido ya escrito. Solo tocá <b>Enviar</b>.</p>` : ""}
-      <div class="res">
-        <div><span>${esc(elegido.nombre)}</span><b>${$$(elegido.precio)}</b></div>
-        ${sabores.length ? `<div><span class="sab">${esc(sabores.join(", "))}</span><span></span></div>` : ""}
-        <div class="total"><b>Total</b><b>${$$(elegido.precio)}</b></div>
-      </div>
-      <button class="otro" onclick="otroPedido()">Hacer otro pedido</button>
-    </div>`;
+    // Paso 4: el ticket escrito y un solo botón, a WhatsApp de Frigo.
+    h += nPaso(4) + `<h1>Tu pedido</h1>
+      <p class="ayuda">Revisalo y mandalo. Se abre WhatsApp con el pedido ya escrito: solo tocá <b>Enviar</b>.</p>
+      <pre class="ticket">${esc(ticket())}</pre>
+      ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>`
+        : `<p class="aviso">Falta cargar el WhatsApp del local.</p>`}
+      <button class="atras" onclick="volver()">Cambiar algo</button>`;
   }
 
   a.innerHTML = h;
@@ -171,12 +165,9 @@ function pintar() {
   if (paso !== ultimoPaso) { window.scrollTo(0, 0); ultimoPaso = paso; }
 }
 
-function revisar() {
-  const p = listoParaPedir() && !enviando;
-  if ($("#pieBtn")) $("#pieBtn").disabled = !p;
-}
-const listoParaPedir = () => datos.nombre.trim().length > 1 && datos.telefono.trim().length > 5
-  && (entrega !== "lleva" || datos.direccion.trim().length > 3);
+const completo = () => datos.nombre.trim().length > 1 && datos.direccion.trim().length > 3 && !!datos.pago;
+function revisar() { if ($("#pieBtn")) $("#pieBtn").disabled = !completo(); }
+function pagar(f) { datos.pago = f; pintar(); }
 
 function elegir(id) { elegido = P.find(p => p.id === id); sabores = []; pintar(); }
 function tocarGusto(i) {
@@ -187,68 +178,44 @@ function tocarGusto(i) {
   pintar();
 }
 function siguiente() {
-  if (!ENVIOS && (paso === "que" && !elegido.mx || paso === "gustos")) { entrega = "retira"; paso = "datos"; return pintar(); }
-  if (paso === "que") paso = elegido.mx ? "gustos" : "donde";
-  else if (paso === "gustos") paso = "donde";
-  else if (paso === "donde") paso = "datos";
-  else if (paso === "datos") return enviar();
+  if (paso === "que") paso = elegido.mx ? "gustos" : "datos";
+  else if (paso === "gustos") paso = "datos";
+  else if (paso === "datos") { if (!completo()) return; paso = "ticket"; }
   pintar();
 }
 function volver() {
   if (paso === "gustos") paso = "que";
-  else if (paso === "donde") paso = elegido.mx ? "gustos" : "que";
-  else if (paso === "datos") paso = ENVIOS ? "donde" : elegido.mx ? "gustos" : "que";
+  else if (paso === "datos") paso = elegido.mx ? "gustos" : "que";
+  else if (paso === "ticket") paso = "datos";
   pintar();
 }
 // Número de WhatsApp del local (en config.js), con formato internacional: 549 + área + número.
 const whatsapp = () => String((window.FRIGO && window.FRIGO.whatsapp) || "").replace(/\D/g, "");
-function linkWhatsApp() {
-  const t = "¡Hola Frigo! Hice el pedido N° " + numero + " desde la página:\n"
-    + "• " + elegido.nombre + (sabores.length ? " (" + sabores.join(", ") + ")" : "") + " — " + $$(elegido.precio) + "\n"
-    + (entrega === "lleva" ? "Envío a: " + datos.direccion.trim() + "\n" : "Lo paso a buscar.\n")
-    + "Nombre: " + datos.nombre.trim() + (datos.telefono.trim() ? " · Tel: " + datos.telefono.trim() : "");
-  return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(t);
+const RAYA = "------------------------------";
+function ticket() {
+  const d = new Date();
+  const lim = s => s.trim().replace(/\s+/g, " ");
+  return [
+    "PEDIDO FRIGO",
+    pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + "  " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + " hs",
+    RAYA,
+    "1 x " + elegido.nombre + "  " + $$(elegido.precio),
+    ...(sabores.length ? ["Gustos:", ...sabores.slice().sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" })).map(s => "  - " + s)] : []),
+    RAYA,
+    "TOTAL: " + $$(elegido.precio),
+    RAYA,
+    "Nombre: " + lim(datos.nombre),
+    "Dirección: " + lim(datos.direccion),
+    "Pago: " + datos.pago,
+    RAYA,
+    "Somos originales, somos Frigo",
+  ].join("\n");
 }
-function otroPedido() { paso = "que"; elegido = null; sabores = []; entrega = null; numero = null; pendiente = null; pintar(); }
+function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(ticket()); }
 
-// El pedido pendiente se reusa: si se reintenta, es el MISMO pedido (no llegan dos).
-let pendiente = null;
-async function enviar() {
-  if (enviando || !bd) return;
-  enviando = true; pintar();
-  if (!pendiente) pendiente = { ref: bd.collection("pedidos").doc(), n: Math.floor(1000 + Math.random() * 9000) };
-  const { ref, n } = pendiente;
-  const lento = setTimeout(() => alertaSuave("La conexión está lenta. Tu pedido se sigue enviando: no cierres esta página."), 8000);
-  try {
-    await ref.set({
-      id: ref.id, numero: n, dia: HOY(), ts: Date.now(), estado: "nuevo",
-      uid: firebase.auth().currentUser.uid,
-      nombre: datos.nombre.trim().slice(0, 60), telefono: datos.telefono.trim().slice(0, 30),
-      entrega, direccion: (datos.direccion || "").trim().slice(0, 120),
-      items: [{ n: elegido.nombre, p: elegido.precio, s: sabores.slice() }],
-      total: elegido.precio,
-    });
-    numero = n; paso = "listo"; pendiente = null; estadoPedido = "nuevo"; seguirPedido(ref);
-  } catch (e) {
-    alertaSuave("No pudimos enviar el pedido. Revisá que tengas internet y probá de nuevo.");
-  }
-  clearTimeout(lento);
-  enviando = false; pintar();
-}
 function avisoCorto(t) {
   let e = $("#corto"); if (!e) { e = document.createElement("div"); e.id = "corto"; e.className = "corto"; e.setAttribute("role", "status"); document.body.appendChild(e); }
   e.textContent = t; e.classList.add("ver"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("ver"), 2600);
-}
-// Después de pedir, el cliente ve en vivo en qué está su pedido.
-const TXT_ESTADO = { nuevo: "recibimos tu pedido.", haciendo: "lo estamos preparando.", listo: "¡tu pedido está listo!",
-  encamino: "tu pedido va en camino.", rendir: "ya te lo entregamos. ¡Gracias por elegirnos!",
-  entregado: "ya te lo entregamos. ¡Gracias por elegirnos!", cancelado: "el local canceló el pedido. Escribinos por WhatsApp." };
-function seguirPedido(ref) {
-  try { ref.onSnapshot(d => { if (d.exists && d.data().estado && d.data().estado !== estadoPedido) { estadoPedido = d.data().estado; if (paso === "listo") pintar(); } }, () => {}); } catch (e) {}
-}
-function alertaSuave(t) {
-  const d = document.createElement("div"); d.className = "aviso"; d.textContent = t;
-  $("#app").prepend(d); setTimeout(() => d.remove(), 6000);
 }
 
 (async function arrancar() {

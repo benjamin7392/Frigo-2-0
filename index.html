@@ -668,6 +668,9 @@ const suma = (a, k) => a.reduce((t, x) => t + (+x[k] || 0), 0);
      padre: { v: "mas" }, mas: () => [[vista, título, subtítulo, visible]], hoy: () => html,
      alEncender: () => … }.  Ver ARQUITECTURA.md. */
 const MODS = (window.FRIGO_MOD || []).filter(m => m && typeof m === "object");
+const ID_OK = /^[A-Za-z0-9_-]{1,80}$/;
+// Cómo se muestra a una persona: el nombre corto de config.js si tiene (Camila → Cami). Lo guardado no cambia.
+const nomCorto = n => { const g = Object.values((window.FRIGO && window.FRIGO.gente) || {}).find(x => x && x.nombre === n); return (g && g.corto) || n || ""; };
 const COLS_BASE = ["faltantes", "productos", "sabores", "ventas", "gastos", "cierres", "ajustes", "fichajes", "viajes", "pedidos"];
 const COLS = [...new Set([...COLS_BASE, ...MODS.flatMap(m => Object.keys(m.cols || {}))])];
 
@@ -676,13 +679,20 @@ function depositoLocal() {
   COLS.forEach(c => { cache[c] = []; oyentes[c] = []; });
   let bd = null;
 
-  const abrir = () => new Promise((ok, mal) => {
-    // La versión sube sola cuando un módulo suma una colección (nunca se sacan colecciones).
-    const p = indexedDB.open("frigo", 100 + COLS.length);
+  // Se abre en la versión que tenga; si falta alguna colección (un módulo nuevo), se sube de a uno.
+  // Así nunca se pide una versión menor (volver a una versión anterior de la app sigue abriendo).
+  const abrirEn = v => new Promise((ok, mal) => {
+    const p = v ? indexedDB.open("frigo", v) : indexedDB.open("frigo");
     p.onupgradeneeded = () => { const d = p.result; COLS.forEach(c => { if (!d.objectStoreNames.contains(c)) d.createObjectStore(c, { keyPath: "id" }); }); };
     p.onsuccess = () => ok(p.result);
     p.onerror = () => mal(p.error);
   });
+  const abrir = async () => {
+    const d = await abrirEn();
+    if (COLS.every(c => d.objectStoreNames.contains(c))) return d;
+    const v = d.version + 1; d.close();
+    return abrirEn(v);
+  };
   const tx = (col, modo) => bd.transaction(col, modo).objectStore(col);
   const avisar = col => oyentes[col].forEach(f => f(cache[col].slice()));
 
@@ -746,7 +756,10 @@ function depositoFirestore(auth, bd) {
   let pend = 0;
   return {
     modo: "cloud", enVivo: false, get pendientes() { return pend; },
-    async iniciar() { try { await bd.enablePersistence(); } catch (e) {} },
+    async iniciar() {
+      try { await bd.enablePersistence({ synchronizeTabs: true }); }
+      catch (e) { setTimeout(() => aviso("En este navegador, lo que cargues sin señal se pierde si cerrás la app. Antes de cerrarla, esperá a tener señal."), 1500); }
+    },
     ver(col, cb) {
       let q = bd.collection(col);
       if (VENTANA[col]) q = q.where("dia", ">=", correrDia(HOY(), -VENTANA[col]));
@@ -759,9 +772,15 @@ function depositoFirestore(auth, bd) {
     nuevoId() { return bd.collection("ventas").doc().id; },
     async traer(col, desde, hasta) {
       const s = await bd.collection(col).where("dia", ">=", desde).where("dia", "<", hasta).get();
+      // Sin señal, Firestore contesta con lo que tiene guardado (los días viejos no están): eso no es "no hubo nada".
+      if (s.metadata.fromCache) throw new Error("Sin señal");
       return s.docs.map(d => ({ ...d.data(), id: d.id }));
     },
-    async uno(col, id) { const d = await bd.doc(col + "/" + id).get(); return d.exists ? { ...d.data(), id: d.id } : null; },
+    async uno(col, id) {
+      const d = await bd.doc(col + "/" + id).get();
+      if (d.metadata.fromCache && !d.exists) throw new Error("Sin señal");
+      return d.exists ? { ...d.data(), id: d.id } : null;
+    },
     // Suma o resta sin pisar lo que haya cargado otro celular al mismo tiempo.
     sumar(col, id, campo, n, extra) {
       bd.doc(col + "/" + id).set({ ...(extra || {}), [campo]: firebase.firestore.FieldValue.increment(n) }, { merge: true }).catch(fallo);
@@ -867,11 +886,12 @@ async function cargarHistoria(desde) {
   trayendo = Promise.all([D.traer("ventas", desde, hasta), D.traer("gastos", desde, hasta)]).then(([v, g]) => {
     HV = unir([], v.concat(HV)); HG = unir([], g.concat(HG));
     histDesde = desde; V = unir(VL, HV); G = unir(GL, HG); pintar();
-  }).catch(e => notificar("No se pudieron traer los días anteriores. Revisá la conexión."))
+  }).catch(e => { histError = Date.now(); notificar("No se pudieron traer los días anteriores. Revisá la conexión."); })
     .finally(() => { trayendo = null; });
   return trayendo;
 }
 let P = [], S = [], V = [], G = [], C = [], AJ = [], FI = [], VJ = [], PD = [], FA = [];
+let histError = 0;   // cuándo falló por última vez traer días anteriores (0 = no falló)
 let vista = "hoy", dia = HOY(), linea = "Helados", diaElegido = false;   // diaElegido: alguien eligió otro día a mano
 let ticket = [], pago = "Efectivo", eligiendo = null, elegidos = [];
 let precioPara = null, gastoCaja = true, guardandoGasto = false, cerrandoDia = false;
@@ -908,7 +928,7 @@ const listar = (nombres, tope = 4) => nombres.length <= tope ? nombres.join(", "
 
 // Un retiro es plata que el dueño saca de la caja: baja el efectivo pero no es un gasto del negocio.
 const esRetiro = g => g.rubro === "Retiro";
-const esMercaderia = g => g.rubro === "Mercadería" || g.rubro === "Proveedor";
+const esMercaderia = g => ["Mercadería", "Proveedor", "Proveedores"].includes(g.rubro);
 const noEsGasto = g => esRetiro(g) || esMercaderia(g);
 function resumen(d) {
   const v = delDia(V, d), todos = delDia(G, d), g = todos.filter(x => !noEsGasto(x));
@@ -1133,7 +1153,7 @@ function vHoy() {
 
   const nvs = nuevos();
   const nV = r.v.length + " venta" + (r.v.length === 1 ? "" : "s");
-  const sinPrecio = P.filter(p => !p.precio).length;
+  const sinPrecio = P.filter(p => !p.precio && !p.gratis).length;
   return `<div class="tit-accion"><h2>${hoyEs ? "Hoy" : lindo(dia)}</h2>
     <div class="flechas"><button class="flecha" onclick="moverDia(-1)" aria-label="Día anterior">‹</button>
       <button class="flecha" onclick="moverDia(1)" ${hoyEs ? "disabled" : ""} aria-label="Día siguiente">›</button></div></div>
@@ -1156,7 +1176,7 @@ function vHoy() {
 
   ${esDueno() && (!P.length || sinPrecio) ? `<div class="card fila-accion">
     <div><b>${!P.length ? "Falta cargar el menú" : sinPrecio + " producto" + (sinPrecio > 1 ? "s" : "") + " sin precio"}</b>
-      <small>${!P.length ? "Con el menú cargado, vender es un toque." : "Los clientes no los ven en el link de pedidos."}</small></div>
+      <small>${!P.length ? "Con el menú cargado, vender es un toque." : (sinPrecio > 1 ? "Los clientes no los ven" : "Los clientes no lo ven") + " en el link de pedidos."}</small></div>
     ${!P.length ? `<button class="chip" onclick="sembrar()">Cargar</button>` : `<button class="chip" onclick="ir('prod')">Poner precios</button>`}</div>` : ""}
 
   <details class="mas"${r.v.length ? "" : ""}>
@@ -1484,7 +1504,7 @@ function vMov() {
     const abierto = turnoAbierto === g.k || lista.length === 1;
     return `<div class="card turno">
       <button class="cab" onclick="turnoAbierto=${abierto && lista.length > 1 ? "null" : `'${g.k}'`};pintar()">
-        <div class="ls"><b>Turno de ${esc(g.quien)}</b>
+        <div class="ls"><b>Turno de ${esc(nomCorto(g.quien))}</b>
           <small>${g.desde ? hora(g.desde) + " a " + (g.hasta ? hora(g.hasta) : "ahora") : "sin marcar llegada"} · ${g.v.length} venta${g.v.length > 1 ? "s" : ""}</small></div>
         <b class="tnum monto">${$$(suma(g.v, "total"))}</b>
       </button>
@@ -1649,9 +1669,9 @@ function vMas() {
     <p class="hint">Lo que queda siempre en la caja para dar vuelto. Se suma al efectivo que la app espera al cerrar.</p>
     <div class="dos">
       <div><label class="f" for="abre">Abre a las</label>
-        <input id="abre" type="time" value="${esc(ajuste("abre", ""))}" onchange="guardarHorario()"></div>
+        <input id="abre" type="time" value="${esc(ajuste("abre", "") || "14:00")}" onchange="guardarHorario()"></div>
       <div><label class="f" for="cierra">Cierra a las</label>
-        <input id="cierra" type="time" value="${esc(ajuste("cierra", ""))}" onchange="guardarHorario()"></div>
+        <input id="cierra" type="time" value="${esc(ajuste("cierra", "") || "02:00")}" onchange="guardarHorario()"></div>
     </div>
     <p class="hint">Lo vendido después de medianoche cuenta para el día en que abriste. Hoy el día cambia a las ${pad(CORTE_HORAS)}:00.</p>
     <label class="interruptor"><input type="checkbox" ${ajuste("verGanancia", false) === true ? "checked" : ""}
@@ -1769,6 +1789,8 @@ const sinVerificar = d => transferencias(d).filter(v => !v.ok);
 const transfPendientes = () => V.filter(v => v.pago === "Transferencia" && !v.ok && v.dia >= correrDia(HOY(), -VIVO)).sort((a, b) => a.ts - b.ts);
 // "Ya llegó": queda guardado quién lo confirmó y a qué hora. Se puede volver atrás.
 function verificar(id, ok) {
+  const vv = V.find(x => x.id === id);
+  if (vv && vv.dia < correrDia(HOY(), -1) && typeof tabOlvidarDia === "function") tabOlvidarDia(vv.dia);
   D.guardar("ventas", id, ok ? { ok: true, okPor: quienAtiende(), okTs: Date.now() } : { ok: false, okPor: null, okTs: null })
     .then(() => { pintar(); if (ok) notificar("Transferencia confirmada", "Deshacer", () => verificar(id, false)); }).catch(fallo);
 }
@@ -1796,7 +1818,7 @@ function tarjetaTransferencias() {
     <div class="tit-accion"><b>Esperando confirmación (${t.length})</b></div>
     <p class="hint sin-arriba">Fijate en Mercado Pago y tocá <b>Ya llegó</b> cuando la veas.</p>
     <ul class="list">${t.map(v => `<li><div class="ls"><b class="tnum">${$$(v.total)}</b>
-      <small>${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(v.por) : ""}</small></div>
+      <small>${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(nomCorto(v.por)) : ""}</small></div>
       <button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button></li>`).join("")}</ul></section>`;
 }
 function bloqueTransferencias() {
@@ -1805,7 +1827,7 @@ function bloqueTransferencias() {
   return `<h2>Transferencias</h2>
     <p class="hint sin-arriba">${faltan ? `${faltan} esperando confirmación. Fijate en Mercado Pago y tocá Ya llegó.` : "Todas confirmadas."}</p>
     <ul class="list">${t.map(v => `
-      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(v.por) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(v.okPor) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
+      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(nomCorto(v.por)) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(nomCorto(v.okPor)) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
         <button class="chip${v.ok ? " on" : ""}" onclick="verificar('${v.id}',${!v.ok})" aria-pressed="${!!v.ok}">${v.ok ? "Llegó ✓" : "Ya llegó"}</button></li>`).join("")}</ul>`;
 }
 function bloqueTurno() {
@@ -1922,7 +1944,7 @@ function vProd() {
     <p class="hint">Todavía no cargaste nada. Podés empezar con el menú de FRIGO y después ajustar los precios.</p>
     ${esDueno() ? `<button class="btn" onclick="sembrar()">Cargar el menú de FRIGO</button>` : `<p class="vacio">Pedile al dueño que cargue el menú.</p>`}`;
   if (!verGanancia()) modoPrecios = "precio";
-  const sinPrecio = P.filter(p => !p.precio).length, costo = modoPrecios === "costo";
+  const sinPrecio = P.filter(p => !p.precio && !p.gratis).length, costo = modoPrecios === "costo";
   const lineas = LINEAS.filter(l => P.some(p => p.linea === l));
   const campo = p => costo
     ? `<span class="precio-campo">$<input class="mini tnum" type="text" inputmode="decimal" autocomplete="off" value="${p.costo ? pesos(p.costo) : ""}" placeholder="${costoDe(p) ? Math.round(pesos(costoDe(p))) : "—"}" aria-label="Costo de ${esc(p.nombre)}" onchange="editarProd('${p.id}','costo',this.value)"></span>
@@ -1943,19 +1965,19 @@ function vProd() {
     <div class="r con-x">${esDueno() ? `<div class="r">${campo(p)}</div>
       ${menu([["Quitar del menú", `seguro('¿Quitar ${esc(p.nombre).replace(/'/g, "")} del menú?',()=>D.borrar('productos','${p.id}'))`, true]])}`
       : `<b class="tnum">${$$(p.precio)}</b>`}</div></li>`).join("")}</ul></div></details>`).join("")}
-  ${esDueno() ? `<details class="mas"><summary>El balde de 10 litros</summary>
+  ${verGanancia() ? `<details class="mas"><summary>El balde de 10 litros</summary>
     <div class="cuerpo"><p class="hint">Con esto la app calcula cuánto baja cada sabor y cuánto te cuesta cada pote
       (hoy: 1 kg = ${$$(Math.round(costoBalde() / litrosPorBalde()))}).</p>
       <label class="et">Precio del balde $<input class="tnum" type="text" inputmode="decimal" autocomplete="off" value="${pesos(costoBalde())}" onchange="cent(this.value)>0&&setAjuste('costoBalde',cent(this.value))"></label>
       <div class="grid2 espacio-s">
         <label class="et">Bochas por balde<input class="tnum" type="number" inputmode="numeric" value="${bochasPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('bochasBalde',aNumero(this.value))"></label>
         <label class="et">Potes de 1 kg por balde<input class="tnum" type="text" inputmode="decimal" autocomplete="off" value="${litrosPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('litrosBalde',aNumero(this.value))"></label>
-      </div></div></details>
-  <details class="mas"><summary>Agregar un producto</summary><div class="cuerpo">
+      </div></div></details>` : ""}
+  ${esDueno() ? `<details class="mas"><summary>Agregar un producto</summary><div class="cuerpo">
     <input id="pn" aria-label="Nombre del producto" placeholder="Nombre (ej. Cucurucho especial)">
     <div class="grid2 espacio-s">
       <input id="pp" aria-label="Precio" type="text" inputmode="decimal" autocomplete="off" placeholder="Precio">
-      <input id="pc" aria-label="Costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo">
+      ${verGanancia() ? `<input id="pc" aria-label="Costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo">` : ""}
     </div>
     <div class="grid2 espacio-s">
       <select id="pl" aria-label="Línea">${LINEAS.slice(0, 8).map(l => `<option>${l}</option>`).join("")}</select>
@@ -2043,7 +2065,7 @@ function hojaVenta() {
     <div class="carril">${lineas.map(l => `<button class="chip${l === linea ? " on" : ""}" onclick="linea='${esc(l)}';pintarHoja()">${esc(l)}</button>`).join("")}</div>
     <div class="grid2 productos">${P.filter(p => p.linea === linea).map(p => `
       <button class="tile-btn${p.precio ? "" : " sinp"}" onclick="tocarProducto('${p.id}')">
-        <b>${esc(p.nombre.replace(p.linea + " ", ""))}</b><small class="tnum">${p.precio ? $$(p.precio) : "Poné el precio"}</small></button>`).join("")}
+        <b>${esc(p.nombre.replace(p.linea + " ", ""))}</b><small class="tnum">${p.precio ? $$(p.precio) : p.gratis ? "Gratis" : "Poné el precio"}</small></button>`).join("")}
       <button class="tile-btn libre" onclick="precioPara='libre';teclado='';pintarHoja()"><b>Otro importe</b><small>Escribís el monto</small></button></div>
     ${ticket.length ? `
       <h2>Ticket</h2>
@@ -2167,8 +2189,8 @@ async function cobrar() {
     total: suma(ticket, "p"), costo: suma(ticket, "c"),
   };
   try {
-    await D.guardar("ventas", id, venta);
     ultimaVenta = { id };
+    await D.guardar("ventas", id, venta);
     ticket = []; pago = "Efectivo"; pagaCon = 0; cerrarHoja(); pintar();
     notificar("Venta de " + $$(venta.total) + " registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
@@ -2184,8 +2206,8 @@ async function cobrarRapida(formaPago) {
   const venta = { dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, turno: fichajeAbiertoDe(quienAtiende()), rapida: true,
     items: [{ n: "Venta rápida", p: t, c: 0, bal: 0, s: [] }], total: t, costo: 0 };
   try {
-    await D.guardar("ventas", id, venta);
     ultimaVenta = { id };
+    await D.guardar("ventas", id, venta);
     teclado = ""; precioPara = null; cerrarHoja(); pintar();
     notificar("Venta de " + $$(t) + " (" + formaPago.toLowerCase() + ") registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
@@ -2206,8 +2228,9 @@ async function registrarGasto() {
   const caja = gastoRubro === "Retiro" ? true : gastoCaja;
   try {
     await D.guardar("gastos", D.nuevoId(), { dia: HOY(), ts: Date.now(), por: quienAtiende(), concepto: gastoTxt.trim(), rubro: gastoRubro, monto, caja });
+    const fueRetiro = gastoRubro === "Retiro";
     teclado = ""; gastoTxt = ""; gastoCaja = true; gastoRubro = "Insumos"; cerrarHoja(); pintar();
-    notificar((gastoRubro === "Retiro" ? "Retiro de " : "Gasto de ") + $$(monto) + " registrado");
+    notificar((fueRetiro ? "Retiro de " : "Gasto de ") + $$(monto) + " registrado");
   } catch (e) { fallo(e); }
   guardandoGasto = false;
 }
@@ -2324,7 +2347,7 @@ async function agregarProd() {
   if (!n || !(p >= 0)) { notificar("Escribí el nombre y el precio"); return; }
   try {
     await D.guardar("productos", D.nuevoId(), {
-      nombre: n, linea: $("#pl").value, precio: p, costo: cent($("#pc").value),
+      nombre: n, linea: $("#pl").value, precio: p, costo: $("#pc") ? cent($("#pc").value) : 0,
       mx: Math.max(0, Math.min(6, parseInt($("#px").value) || 0)), kg: 0, ord: Date.now(),
       ...(($("#pk").value || "").startsWith("b:") ? { bochas: +$("#pk").value.slice(2) } : ($("#pk").value || "").startsWith("l:") ? { litros: +$("#pk").value.slice(2) } : {}),
     });
@@ -2352,20 +2375,35 @@ async function exportar(tipo) {
   if (D && D.traer) await cargarHistoria(correrDia(HOY(), -400));   // la planilla lleva más de un año
   let texto, nombre;
   if (tipo === "csv") {
-    const filas = [["Fecha","Hora","Tipo","Detalle","Sabores","Rubro o pago","Quien","Monto","Costo"]];
+    const conCosto = verGanancia();
+    const filas = [["Fecha","Hora","Tipo","Detalle","Sabores","Rubro o pago","Quien","Monto"].concat(conCosto ? ["Costo"] : [])];
     [...V].sort((a, b) => a.ts - b.ts).forEach(v => filas.push([
       v.dia, hora(v.ts), "Venta", (v.items || []).map(i => i.n).join(" + "),
       (v.items || []).flatMap(i => i.s || []).join(" / "), v.pago || "", v.por || "",
-      pesos(v.total).toFixed(2).replace(".", ","), pesos(v.costo || 0).toFixed(2).replace(".", ","),
+      pesos(v.total).toFixed(2).replace(".", ","), ...(conCosto ? [pesos(v.costo || 0).toFixed(2).replace(".", ",")] : []),
     ]));
     [...G].sort((a, b) => a.ts - b.ts).forEach(g => filas.push([
       g.dia, hora(g.ts), "Gasto", g.concepto, "", g.rubro || "", g.por || "",
-      "-" + pesos(g.monto).toFixed(2).replace(".", ","), "",
+      "-" + pesos(g.monto).toFixed(2).replace(".", ","), ...(conCosto ? [""] : []),
     ]));
     texto = csv(filas); nombre = "frigo-movimientos-" + HOY() + ".csv";
   } else {
+    // Todo lo que hay, también lo de los módulos (stock, proveedores, tarifas…) y los horarios viejos.
+    let fich = FI, ped = PD;
+    if (D.traer) {
+      try { fich = unir(FI, await D.traer("fichajes", correrDia(HOY(), -400), correrDia(HOY(), 2))); } catch (e) {}
+      try { ped = unir(PD, await D.traer("pedidos", correrDia(HOY(), -400), correrDia(HOY(), 2))); } catch (e) {}
+    }
+    const extra = {};
+    const g = (n, f) => { try { const x = f(); if (Array.isArray(x)) extra[n] = x; } catch (e) {} };
+    g("items", () => typeof stkItems !== "undefined" ? stkItems : null);
+    g("faltas", () => typeof stkFaltas !== "undefined" ? stkFaltas : null);
+    g("proveedores", () => typeof prvLista !== "undefined" ? prvLista : null);
+    g("compras", () => typeof prvCompras !== "undefined" ? prvCompras : null);
+    g("pagosprov", () => typeof prvPagos !== "undefined" ? prvPagos : null);
+    if (esDueno() && D.uno && COLS.includes("privado")) { try { const t = await D.uno("privado", "tarifas"); if (t) extra.privado = [t]; } catch (e) {} }
     texto = JSON.stringify({ app: "FRIGO", version: VERSION, fecha: new Date().toISOString(), productos: P, sabores: S, ventas: V, gastos: G, cierres: C, ajustes: AJ,
-      fichajes: FI, viajes: VJ, pedidos: PD, faltantes: FA }, null, 1);
+      fichajes: fich, viajes: VJ, pedidos: ped, faltantes: FA, ...extra }, null, 1);
     nombre = "frigo-copia-" + HOY() + ".json";
   }
   ultimoArchivo = { nombre, texto };
@@ -2650,7 +2688,7 @@ async function publicarMenu() {
   } catch (e) { menuPublicado = null; }
 }
 async function encender() {
-  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
+  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { olvidarDiasViejos(GL, x); GL = x; G = unir(x, HG); },
                      cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
   MODS.forEach(m => Object.assign(destinos, m.destinos || {}));
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).
@@ -2660,7 +2698,9 @@ async function encender() {
   // El cadete lee el menú público (precios sin costos) para saber cuánto cobrar.
   const mias = enNube() && esCadete() ? ["fichajes", "viajes", "pedidos", "menu"] : COLS;
   escuchas = mias.filter(col => destinos[col] && !NO_ESCUCHAR.has(col) && (!SOLO_DUENO.has(col) || esDueno() || !enNube())).map(col => D.ver(col, datos => {
-    destinos[col](datos.slice().sort((a, b) => (b.ts || b.entrada || 0) - (a.ts || a.entrada || 0) || (a.ord || 0) - (b.ord || 0)));
+    // Un documento con un id raro (que no generó la app) no se muestra: así un id armado a propósito
+    // no puede meter código en los botones. Las reglas de la nube tampoco los dejan crear.
+    destinos[col](datos.filter(d => ID_OK.test(d.id)).sort((a, b) => (b.ts || b.entrada || 0) - (a.ts || a.entrada || 0) || (a.ord || 0) - (b.ord || 0)));
     if (col === "productos") P.sort((a, b) => (a.ord || 0) - (b.ord || 0));
     pintar();
   }));

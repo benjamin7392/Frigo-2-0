@@ -16,6 +16,8 @@ service cloud.firestore {
     // Una hora cargada no puede estar en el futuro (con 10 minutos de margen por relojes desparejos).
     // El pasado sí se acepta: lo cargado sin señal llega horas después.
     function noFutura(t) { return t is number && t <= request.time.toMillis() + 600000; }
+    // Ids como los que genera la app: letras, números, _ y -. Un id armado a propósito no entra.
+    function idOk(id) { return id.matches('^[A-Za-z0-9_-]{1,80}$'); }
 
     // Menú público (sin costos): lo lee quien hace un pedido; lo escribe la app del dueño.
     match /menu/{id}      { allow read: if entro(); allow write: if dueno(); }
@@ -29,7 +31,7 @@ service cloud.firestore {
       allow create: if dueno();
       allow delete: if dueno() || (vende() && resource.data.tipo == 'insumo');
       allow update: if dueno()
-        || (vende() && cambia(['baldes']) && request.resource.data.baldes <= resource.data.baldes + 1);
+        || (vende() && cambia(['baldes', 'poco']) && request.resource.data.baldes <= resource.data.baldes + 1);
     }
     // Cosas que faltan (cucuruchos, servilletas…): las anota y las tacha quien vende.
     match /faltantes/{id} { allow read, create, delete: if vende(); }
@@ -40,7 +42,7 @@ service cloud.firestore {
     function recien() { return request.time.toMillis() - resource.data.ts < 600000; }
     match /ventas/{id} {
       allow read: if vende();
-      allow create: if vende() && noFutura(request.resource.data.ts)
+      allow create: if vende() && idOk(id) && noFutura(request.resource.data.ts)
         && request.resource.data.total is number && request.resource.data.total >= 0;
       // Quien vende solo puede marcar que una transferencia llegó (campo ok).
       allow update: if dueno() || (vende() && cambia(['ok', 'okPor', 'okTs', 'id']) && request.resource.data.ok is bool);
@@ -48,7 +50,7 @@ service cloud.firestore {
     }
     match /gastos/{id} {
       allow read: if vende();
-      allow create: if vende() && noFutura(request.resource.data.ts)
+      allow create: if vende() && idOk(id) && noFutura(request.resource.data.ts)
         && request.resource.data.monto is number && request.resource.data.monto > 0;
       allow update: if dueno();
       allow delete: if dueno() || (vende() && recien());
@@ -69,11 +71,15 @@ service cloud.firestore {
     // Corregir horas viejas es cosa del dueño.
     match /fichajes/{id} {
       allow read:   if personal();
-      allow create: if dueno() || (personal() && request.resource.data.persona is string
-        && request.resource.data.salida == null && noFutura(request.resource.data.entrada));
+      // La llegada se marca en el momento (con 1 hora de margen por relojes y falta de señal).
+      allow create: if dueno() || (personal() && idOk(id) && request.resource.data.persona is string
+        && request.resource.data.salida == null && noFutura(request.resource.data.entrada)
+        && request.resource.data.entrada > request.time.toMillis() - 3600000);
       allow update: if dueno()
         || (personal() && resource.data.salida == null && cambia(['salida', 'salidaPor', 'corregido'])
-            && noFutura(request.resource.data.salida))
+            && noFutura(request.resource.data.salida)
+            && request.resource.data.salida > resource.data.entrada
+            && request.resource.data.salida - resource.data.entrada <= 57600000)
         || (personal() && resource.data.salida is number && request.time.toMillis() - resource.data.salida < 600000
             && cambia(['salida', 'salidaPor']) && request.resource.data.salida == null);
       allow delete: if dueno() || (personal() && request.time.toMillis() - resource.data.entrada < 600000);
@@ -90,8 +96,9 @@ service cloud.firestore {
 
     // ---------- 5.0 ----------
     // Stock de productos e insumos (Hay / Poco / No hay) y el registro de cada marca.
-    match /items/{id}     { allow read: if entro(); allow create, update: if vende(); allow delete: if dueno(); }
-    match /faltas/{id}    { allow read: if vende(); allow create: if vende() && noFutura(request.resource.data.ts); allow update, delete: if dueno(); }
+    match /items/{id}     { allow read: if vende(); allow create: if vende() && idOk(id); allow update: if vende(); allow delete: if dueno(); }
+    // Una marca por ítem y por día (id <día>_<ítem>): si se repite, se actualiza la misma.
+    match /faltas/{id}    { allow read: if vende(); allow create, update: if vende() && idOk(id) && noFutura(request.resource.data.ts); allow delete: if dueno(); }
     // Proveedores, compras y pagos: solo el dueño.
     match /proveedores/{id} { allow read, write: if dueno(); }
     match /compras/{id}     { allow read, write: if dueno(); }
@@ -107,7 +114,7 @@ service cloud.firestore {
       allow read: if personal() || (entro() && resource.data.uid == request.auth.uid);
       allow create: if dueno() || (entro()
         && request.resource.data.keys().hasOnly(['id', 'numero', 'dia', 'ts', 'estado', 'uid', 'nombre', 'telefono', 'entrega', 'direccion', 'items', 'total'])
-        && request.resource.data.id == id
+        && request.resource.data.id == id && idOk(id)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'nuevo'
         && request.resource.data.numero is int

@@ -29,8 +29,8 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 ## Integración (hecha): todas las pruebas de los frentes pasan juntas (venta, turno 43, stock 73, proveedores 50, tablero 45, cierre 58, carga)
 
 ## Etapa 3
-- [ ] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte
-- [ ] Informe final `INFORME.md`
+- [x] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte
+- [x] Informe final `INFORME.md`
 
 ## Cambios pendientes en el núcleo (se aplican cuando termine el frente de diseño, que edita index.html)
 - [x] anular(t,id): si es gasto espejo (pagoProv) llamar prvBorrarPago (pedido de proveedores).
@@ -48,4 +48,6 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 
 ## Segunda ronda (correcciones de auditoría)
 - [x] Stock y turno corregidos (stock 98/98, turno todo OK).
-- [ ] Núcleo: pocoStock y marcarStock tienen que usar el campo `poco` (pendiente, se aplica cuando termine el corrector del núcleo).
+- [x] Núcleo: pocoStock y marcarStock tienen que usar el campo `poco` (pendiente, se aplica cuando termine el corrector del núcleo).
+
+## Segunda auditoría: hecha. Fallas corregidas; pendientes leves en INFORME.md. Lista para aprobar.

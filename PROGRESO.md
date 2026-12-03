@@ -14,7 +14,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] Baño de chocolate gratis (arreglo puntual de un producto; no recarga el menú).
 - [x] Reglas nuevas en `firestore.rules` (aditivas). Se pegan recién al publicar.
 
-## Etapa 1 — frentes en paralelo (puertos de prueba)
+## Etapa 1 — frentes en paralelo (puertos de prueba) — EN CURSO, 7 agentes
 - [ ] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
 - [ ] (c) Entrada, salida y horas — `m-turno.js` — 8302
 - [ ] (d) Stock, inventario y mensaje — `m-stock.js` — 8303
@@ -24,7 +24,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] (h) Ganancia apagada — núcleo
 
 ## Etapa 2
-- [ ] Cierre diario y semanal — `m-cierre.js` — 8306
+- [ ] Cierre diario y semanal — `m-cierre.js` — 8306 (adelantado: corre en paralelo, usa las funciones de los otros frentes si existen)
 
 ## Etapa 3
 - [ ] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte

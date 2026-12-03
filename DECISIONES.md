@@ -15,3 +15,5 @@
 | 11 | Ids armados a propósito (falla de seguridad que venía de antes) | a) Solo escapar · b) Filtrar ids en la capa de datos + reglas | b | Un solo filtro protege todas las pantallas, y las reglas impiden crearlos desde el link público. |
 | 12 | Turnos duplicados desde dos celulares | a) Id al azar · b) Id fijo por persona, día y número de turno | b | El segundo toque cae sobre el mismo turno. |
 | 13 | Historial de cierres en vivo | a) 400 días en vivo (como la 4.x) · b) Menos días + traer a pedido | a | Son ~1 documento por día; con 150 ventas diarias el cupo gratis alcanza con margen (ver INVESTIGACION.md). Se puede bajar después. |
+| 14 | ¿Un turno sin salida cuenta como día trabajado (y se paga por día)? | a) Sí · b) Solo días con al menos un turno cerrado | b | Nunca calcular horas ni pagos inventados (pedido del dueño). El turno abierto se muestra aparte ("1 turno sin salida") hasta que se complete. |
+| 15 | Cerrar el día con gente todavía de turno | a) Obligar a marcar su salida antes · b) Dejar cerrar y ofrecer "Marcar mi salida" | b | Si no, quien cierra queda trabado. Sus horas se ven en la pantalla Horas cuando marca la salida. |

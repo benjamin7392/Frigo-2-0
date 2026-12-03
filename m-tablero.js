@@ -237,8 +237,9 @@ function tabRanking(filas, max, { nota = x => "" } = {}) {
     <li><div class="ls"><b>${esc(nom)}</b><div class="barra"><i style="width:${max ? Math.max(v ? 2 : 0, Math.round(v / max * 100)) : 0}%"></i></div></div>
     <span class="r tnum">${extra}</span></li>`).join("")}</ul>`;
 }
-// Tablas: con 4 columnas o más, en una tarjeta angosta cada fila se apila (nombre arriba, "Columna: valor" abajo).
-const tabTabla = (cab, filas) => `<div class="scroll tab-tabla${cab.length >= 4 ? " apila" : ""}"><table><tr>${cab.map((c, i) => `<th${i ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr>
+// Tablas: en una tarjeta angosta cada fila se apila (nombre arriba, "Columna: valor" abajo).
+// Con 4 columnas o más desde 520 px de tarjeta; con 3, recién en celulares muy angostos (menos de 340 px).
+const tabTabla = (cab, filas) => `<div class="scroll tab-tabla ${cab.length >= 4 ? "apila" : "apila3"}"><table><tr>${cab.map((c, i) => `<th${i ? ' class="n"' : ""}>${esc(c)}</th>`).join("")}</tr>
   ${filas.map(f => `<tr>${f.map((c, i) => `<td${i ? ` class="n" data-l="${esc(cab[i])}"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
 const tabTarjeta = (tit, frase, cuerpo, extra = "") => `<section class="card tab-c${extra}"><h3>${tit}</h3><p class="hint">${frase}</p>${cuerpo}</section>`;
 
@@ -476,6 +477,16 @@ function tabCss() {
   .tab .tab-tabla.apila td:first-child{font-weight:600;color:var(--ink)}
   .tab .tab-tabla.apila td.n{display:flex;justify-content:space-between;gap:var(--s3);text-align:right}
   .tab .tab-tabla.apila td.n::before{content:attr(data-l);color:var(--mute);text-align:left;font-weight:400}
+}
+@container (max-width:339px){
+  .tab .tab-tabla.apila3{background:none;overflow:visible}
+  .tab .tab-tabla.apila3 table,.tab .tab-tabla.apila3 tbody,.tab .tab-tabla.apila3 tr,.tab .tab-tabla.apila3 td{display:block;width:auto}
+  .tab .tab-tabla.apila3 tr:first-child{display:none}
+  .tab .tab-tabla.apila3 tr{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+  .tab .tab-tabla.apila3 td{border:0;padding:2px 0;min-width:0}
+  .tab .tab-tabla.apila3 td:first-child{font-weight:600;color:var(--ink)}
+  .tab .tab-tabla.apila3 td.n{display:flex;justify-content:space-between;gap:var(--s3);text-align:right}
+  .tab .tab-tabla.apila3 td.n::before{content:attr(data-l);color:var(--mute);text-align:left;font-weight:400}
 }
 .tab .tab-graf .tab-col{display:none}
 .tab .tab-filas{list-style:none;margin:var(--s2) 0;padding:0;display:grid;gap:6px}

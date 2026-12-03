@@ -171,7 +171,7 @@ function prvFilaHist(x) {
   const pago = x.tipo === "p";
   const t = pago ? "Pago " + (x.medio === "Transferencia" ? "por transferencia" : "en efectivo") : "Compra";
   const borrar = pago ? ["Borrar pago", `prvBorrarPago('${x.id}')`, true] : ["Borrar compra", `prvBorrarCompra('${x.id}')`, true];
-  return `<li><div class="ls"><b>${t}</b><small>${lindo(x.dia)}${x.nota ? " · " + esc(x.nota) : ""}${x.por ? " · " + esc(x.por) : ""}</small></div>
+  return `<li><div class="ls"><b>${t}</b><small>${lindo(x.dia)}${x.nota ? " · " + esc(x.nota) : ""}${x.por ? " · " + esc(nomCorto(x.por)) : ""}</small></div>
     <div class="r con-x"><b class="tnum${pago ? " neg" : ""}">${pago ? "−" : ""}${$$(x.monto)}</b>${menu([borrar])}</div></li>`;
 }
 

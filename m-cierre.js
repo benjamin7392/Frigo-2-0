@@ -58,6 +58,9 @@ let cieOlv = [];                                             // salidas sin marc
   .cie-contar .f:first-child{margin-top:0}
   #cie-dif{min-height:1.5em;margin:var(--s2) 0 0}
   .cie-barra{margin-top:var(--s3)}
+  @media (min-width:600px){.cie-contar,.cie-barra{max-width:560px}}
+  /* en el celular, la tabla de la semana muestra lo principal (el efectivo y las transferencias están arriba) */
+  @media (max-width:519.98px){.cie-semtab .c-ef,.cie-semtab .c-tr{display:none}.cie-semtab td:last-child{white-space:normal}}
   .cie-barra .btn{width:100%}
   .cie-barra .hint{margin:0 0 6px}
   .cie-tareas>*{margin-top:var(--s3)}
@@ -528,7 +531,7 @@ function cieVistaDia() {
   const puedeCerrar = !(ci && !dueno);
   if (puedeCerrar) h += `<section class="card cie-contar">
     <label class="f" for="cie-contado">¿Cuánta plata hay en la caja?</label>
-    <input id="cie-contado" type="text" inputmode="decimal" autocomplete="off" placeholder="Contá los billetes y escribilo" oninput="ciePintarDif()">
+    <input id="cie-contado" type="text" inputmode="decimal" autocomplete="off" placeholder="Lo que contaste" oninput="ciePintarDif()">
     <div id="cie-dif" class="hint" aria-live="polite"></div>
     <div id="cie-nota-c" hidden><label class="f" for="cie-nota">Nota (opcional)</label>
       <input id="cie-nota" maxlength="200" placeholder="Ej. faltó vuelto de la tarde"></div>
@@ -676,10 +679,10 @@ function cieVistaSemana() {
     ${cieSinAnterior(ant) ? `<p class="vacio">Sin datos de la semana anterior.</p>` : `<ul class="list">${cmp.map(x => `<li><div class="ls"><b>${esc(x.t)}</b><small>antes ${esc(x.antes)}</small></div>
       <div class="r"><b class="tnum">${esc(x.ahora)}</b><small>${esc(x.txt)}</small></div></li>`).join("")}</ul>`}</section>`;
   h += cieSeccionesHtml(cieSecciones(r, { semana: true, dueno: true, guardado }));
-  h += `<section class="cie-sec"><h2>Día por día</h2><div class="scroll"><table>
-    <tr><th>Día</th><th class="n">Ventas</th><th class="n">Efectivo</th><th class="n">Transf.</th><th class="n">Caja</th></tr>
+  h += `<section class="cie-sec"><h2>Día por día</h2><div class="scroll cie-semtab"><table>
+    <tr><th>Día</th><th class="n">Ventas</th><th class="n c-ef">Efectivo</th><th class="n c-tr">Transf.</th><th class="n">Caja</th></tr>
     ${r.dias.map(f => `<tr class="tocable" onclick="elegirDia('${f.dia}');ir('cerrar')"><td>${cieDiaC(f.dia)}</td><td class="n tnum">${$$(f.ventas)}</td>
-      <td class="n tnum">${$$(f.efectivo)}</td><td class="n tnum">${$$(f.transferencia)}</td>
+      <td class="n tnum c-ef">${$$(f.efectivo)}</td><td class="n tnum c-tr">${$$(f.transferencia)}</td>
       <td class="n">${f.dif !== null ? esc(cieDifTxt(f.dif)) : esc(f.estado)}</td></tr>`).join("")}
   </table></div></section>`;
   if (guardado && sd.historial) h += cieHistorialHtml(sd.historial);

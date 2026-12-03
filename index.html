@@ -703,7 +703,7 @@ textarea{min-height:120px;line-height:1.45}
 
 const VERSION = "5.0";
 const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
 
 /* ---------- fechas ----------
@@ -804,8 +804,8 @@ function depositoLocal() {
       await new Promise(ok => { const q = tx(col, "readwrite").put(cache[col].find(x => x.id === id)); q.onsuccess = ok; q.onerror = ok; });
     },
     // Lo mismo que en la nube: traer un rango de días, o un documento suelto.
-    async traer(col, desde, hasta) { return (cache[col] || []).filter(x => x.dia >= desde && x.dia < hasta).map(x => ({ ...x })); },
-    async uno(col, id) { const x = (cache[col] || []).find(d => d.id === id); return x ? { ...x } : null; },
+    async traer(col, desde, hasta) { return (cache[col] || []).filter(x => x.dia >= desde && x.dia < hasta && ID_OK.test(x.id)).map(x => ({ ...x })); },
+    async uno(col, id) { const x = (cache[col] || []).find(d => d.id === id); return x && ID_OK.test(x.id) ? { ...x } : null; },
     async borrar(col, id) {
       cache[col] = cache[col].filter(x => x.id !== id); avisar(col);
       await new Promise(ok => { const q = tx(col, "readwrite").delete(id); q.onsuccess = ok; q.onerror = ok; });
@@ -863,12 +863,12 @@ function depositoFirestore(auth, bd) {
       const s = await bd.collection(col).where("dia", ">=", desde).where("dia", "<", hasta).get();
       // Sin señal, Firestore contesta con lo que tiene guardado (los días viejos no están): eso no es "no hubo nada".
       if (s.metadata.fromCache) throw new Error("Sin señal");
-      return s.docs.map(d => ({ ...d.data(), id: d.id }));
+      return s.docs.filter(d => ID_OK.test(d.id)).map(d => ({ ...d.data(), id: d.id }));
     },
     async uno(col, id) {
       const d = await bd.doc(col + "/" + id).get();
       if (d.metadata.fromCache && !d.exists) throw new Error("Sin señal");
-      return d.exists ? { ...d.data(), id: d.id } : null;
+      return d.exists && ID_OK.test(d.id) ? { ...d.data(), id: d.id } : null;
     },
     // Suma o resta sin pisar lo que haya cargado otro celular al mismo tiempo.
     sumar(col, id, campo, n, extra) {
@@ -1207,8 +1207,8 @@ function barras(datos, { color = "var(--entra)", negativo = "var(--sale)", alto 
     const ey = d.v >= 0 ? y - 4 : y + alt + 9;
     return `<g><title>${esc(d.k)}: ${esc(fmt(d.v))}</title>`
       + (alt ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${ancho.toFixed(1)}" height="${alt.toFixed(1)}" rx="3" fill="${d.v < 0 ? negativo : color}" opacity="${esPico ? 1 : .6}"/>` : "")
-      + (esPico ? `<text x="${(x + ancho / 2).toFixed(1)}" y="${Math.min(H - 16, Math.max(9, ey)).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ink)">${esc(fmt(d.v))}</text>` : "")
-      + `<text x="${(x + ancho / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="9" fill="var(--mute)">${esc(d.k)}</text></g>`;
+      + (esPico ? `<text x="${(x + ancho / 2).toFixed(1)}" y="${Math.min(H - 16, Math.max(9, ey)).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${esc(fmt(d.v))}</text>` : "")
+      + `<text x="${(x + ancho / 2).toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(d.k)}</text></g>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Barras del período; tocá una barra para ver el valor">
     <line x1="0" y1="${cero.toFixed(1)}" x2="${W}" y2="${cero.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>${cuerpo}</svg>`;
@@ -1621,7 +1621,7 @@ function vMov() {
   });
   const lista = [...grupos.values()].sort((a, b) => (a.desde || a.v[0].ts) - (b.desde || b.v[0].ts));
   const pagosDe = vs => pagosEn(vs).map(p => [p, suma(vs.filter(x => x.pago === p), "total")]).filter(x => x[1]);
-  return `<h2>Ventas del ${fechaLarga(dia)}</h2>
+  return `<h2>Ventas del ${lindo(dia)}</h2>
   ${selectorDia()}
   <h2>Por turno</h2>
   ${lista.length ? lista.map(g => {
@@ -1664,6 +1664,8 @@ const corregirStock = i => marcarStock(i, sinStock(i));
 // Aviso en todos los celulares cuando alguien marca un sabor sin stock (en el que lo marcó, no).
 let ultimoMio = null;
 function avisarSinStock(antes, ahora) {
+  // Con el módulo de stock, el aviso lo da él (y el bloque de Inicio ya muestra lo que falta): no se repite.
+  if (typeof stkAvisar === "function") return;
   if (!antes.length || !puedeVender()) return;
   const ya = new Map(antes.map(x => [x.id, +x.baldes || 0]));
   const mio = ultimoMio && Date.now() - ultimoMio.t < 8000 ? ultimoMio.id : null;
@@ -2534,7 +2536,11 @@ function csv(filas) {
   }).join(";")).join("\n");
 }
 async function exportar(tipo) {
-  if (D && D.traer) await cargarHistoria(correrDia(HOY(), -400));   // la planilla lleva más de un año
+  if (D && D.traer) {
+    await cargarHistoria(correrDia(HOY(), -400));   // la planilla lleva más de un año
+    // Sin señal saldría solo con los últimos días: mejor no armar una copia incompleta que parezca entera.
+    if (!histDesde || histDesde > correrDia(HOY(), -400)) { notificar("Sin señal: la copia saldría incompleta. Probá de nuevo con conexión."); ultimoArchivo = null; return; }
+  }
   let texto, nombre;
   if (tipo === "csv") {
     const conCosto = verGanancia();
@@ -2605,7 +2611,7 @@ async function importar() {
   if (!d || d.app !== "FRIGO") { notificar("Esa copia no es de FRIGO"); return; }
   let n = 0;
   try {
-    for (const col of COLS) for (const doc of (d[col] || [])) { await D.guardar(col, doc.id, doc); n++; }
+    for (const col of COLS) for (const doc of (d[col] || [])) { if (!doc || !ID_OK.test(doc.id)) continue; await D.guardar(col, doc.id, doc); n++; }
     if (typeof tabOlvidarDia === "function")
       new Set([...(d.ventas || []), ...(d.gastos || [])].map(x => x.dia).filter(x => x && x < correrDia(HOY(), -1))).forEach(tabOlvidarDia);
     $("#imp").value = ""; notificar("Se restauraron " + n + " registros");

@@ -122,7 +122,12 @@ function trnTocar(i) {
   trnSeFue(p, f);
 }
 // Id fijo por persona y por turno del día: si dos celulares tocan "Llegó Cami" a la vez, escriben el mismo documento.
-const trnIdLlegada = nombre => "f_" + HOY() + "_" + trnSlug(nombre) + "_" + trnTodos().filter(f => f.persona === nombre && f.dia === HOY()).length;
+// Número de turno del día: uno más que el más alto que ya existe (si se borró uno, no se pisa otro).
+const trnIdLlegada = nombre => {
+  const ns = trnTodos().filter(f => f.persona === nombre && f.dia === HOY())
+    .map(f => { const m = /_(\d+)$/.exec(f.id || ""); return m ? +m[1] : -1; });
+  return "f_" + HOY() + "_" + trnSlug(nombre) + "_" + (ns.length ? Math.max(...ns) + 1 : 0);
+};
 async function trnLlego(p) {
   const id = trnIdLlegada(p.nombre), ahora = Date.now(), yoMismo = p.nombre === quien;
   const datos = { dia: HOY(), persona: p.nombre, correo: p.correo || "", entrada: ahora, salida: null, por: quien };
@@ -158,6 +163,7 @@ function trnCompletar(id) {
   const s = trnSalidaDe(f.entrada, inp.value);
   if (s === null) { notificar("Escribí la hora así: 23:30"); return; }
   if (s > Date.now()) { notificar("Esa hora todavía no pasó"); return; }
+  if (!esDueno() && s - f.entrada > 16 * 3600000) { notificar("Más de 16 horas: pedile al dueño que la cargue"); return; }
   inp.blur();
   const nuevo = { salida: s, salidaPor: quien, corregido: { por: quien, ts: Date.now() } };
   const antes = { salida: null, salidaPor: f.salidaPor || null, corregido: f.corregido || null };
@@ -311,7 +317,7 @@ function trnFila(f) {
   // En el celular (< 600 px) cada fila se apila como tarjeta: ver .trn-det en trnEstilo.
   const fila = `<tr class="${trnEdit === f.id ? "trn-sel" : ""}"><td class="trn-d">${trnDDMM(f.dia)}</td><td class="trn-p">${esc(trnCorto(f.persona))}</td>
     <td class="n trn-e" data-l="Entró">${hora(f.entrada)}</td>
-    <td class="n trn-s" data-l="Salió">${abierto ? (viejo ? "sin marcar" : "trabajando") : trnHoraSal(f)}</td>
+    <td class="n trn-s" data-l="${abierto ? "" : "Salió"}">${abierto ? (viejo ? "Sin marcar" : "Sigue trabajando") : trnHoraSal(f)}</td>
     <td class="n trn-h">${abierto ? "—" : trnDur(trnMs(f))}${f.corregido ? `<small class="trn-corr">corregido</small>` : ""}</td>
     <td class="n trn-c"><button class="chip trn-b" onclick="trnEditar('${f.id}')">${trnEdit === f.id ? "Cerrar" : "Corregir"}</button></td></tr>`;
   return fila;
@@ -464,6 +470,8 @@ function trnEstilo() {
     .trn-det .trn-h small{display:inline;margin-left:6px}
     .trn-det .trn-c{grid-area:c;justify-self:end}
     .trn-det .trn-c .chip{min-height:48px}
+    .trn-det .trn-e,.trn-det .trn-s{white-space:normal;min-width:0}
+    .trn-det tr{grid-template-columns:auto minmax(0,1fr) auto}
   }
   .trn-tabla .chip{padding:6px 14px}
   .trn-sel td{background:var(--surf2)}

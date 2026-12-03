@@ -183,7 +183,7 @@ function trnBoton(p, f) {
 function trnVista() {
   const ps = trnPersonas();
   const adentroN = ps.filter(p => trnAbiertoDe(p.nombre)).length;
-  return `${trnEstilo()}<h2>Entrada y salida</h2>
+  return `<h2>Entrada y salida</h2>
   <p class="hint">${adentroN ? (adentroN === 1 ? "1 persona trabajando ahora." : adentroN + " personas trabajando ahora.") : "Nadie marcó la llegada todavía."} Un toque marca la llegada o la salida.</p>
   ${trnAvisoOlvidados()}
   <div class="grilla trn-grilla">${ps.map((p, i) => {
@@ -195,19 +195,19 @@ function trnVista() {
       <button class="btn trn-b${f ? " ghost" : ""}" onclick="trnTocar(${i})">${esc(trnBoton(p, f))}</button>
     </div>`; }).join("")}</div>
   ${esDueno() ? `<button class="card fila-accion" onclick="ir('horas')"><div><b>Horas del equipo</b>
-    <small>Por día, semana o mes. Corregí horas y cargá tarifas.</small></div><span class="flecha-der">›</span></button>` : ""}`;
+    <small>Por día, semana o mes. Corregí horas y cargá tarifas.</small></div><span class="flecha-der">›</span></button>` : ""}${trnEstilo()}`;
 }
 
 // Bloque compacto en Hoy: quién está y un toque para marcar.
 function trnHoy() {
   if (!puedeVender() || !D) return null;
   const ps = trnPersonas();
-  return `${trnEstilo()}${trnAvisoOlvidados()}
+  return `${trnAvisoOlvidados()}
   <div class="card trn-hoy"><ul class="list">${ps.map((p, i) => {
     const { f, txt } = trnEstado(p), yoMismo = p.nombre === quien;
     return `<li class="${f ? "trn-on" : ""}"><div class="ls"><b>${esc(p.corto || p.nombre)}${yoMismo ? " (vos)" : ""}</b><small class="tnum">${esc(txt)}</small></div>
       <button class="chip trn-b${f ? "" : " on"}" onclick="trnTocar(${i})">${esc(trnBoton(p, f))}</button></li>`; }).join("")}</ul>
-    <button class="trn-link" onclick="ir('turno')">Ver turno ›</button></div>`;
+    <button class="trn-link" onclick="ir('turno')">Ver turno ›</button></div>${trnEstilo()}`;
 }
 
 /* ---------- pantalla de horas (dueño) ---------- */
@@ -255,7 +255,7 @@ function trnHorasVista() {
   const hoyRef = !trnRef;
   trnNombres = nombres;
 
-  return `${trnEstilo()}<div class="tit-accion"><h2>Horas del equipo</h2>
+  return `<div class="tit-accion"><h2>Horas del equipo</h2>
     <div class="flechas"><button class="flecha" onclick="trnMover(-1)" aria-label="Anterior">‹</button>
       <button class="flecha" onclick="trnMover(1)" ${hoyRef ? "disabled" : ""} aria-label="Siguiente">›</button></div></div>
   <div class="seg">${[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]].map(([k, t]) =>
@@ -275,12 +275,13 @@ function trnHorasVista() {
     : `<p class="hint">Un día trabajado es un día con al menos un turno. Los turnos sin salida no suman horas.</p>`}
 
   <h2>Entradas y salidas</h2>
+  ${trnFormEdit()}
   ${det.length ? `<div class="scroll trn-tabla trn-alto"><table>
     <thead><tr><th>Día</th><th>Persona</th><th class="n">Entró</th><th class="n">Salió</th><th class="n">Horas</th><th></th></tr></thead>
     <tbody>${det.map(f => trnFila(f)).join("")}</tbody></table></div>`
     : `<p class="vacio">Sin turnos en este período.</p>`}
   ${trnAvisoOlvidados()}
-  ${trnTarifas(nombres)}`;
+  ${trnTarifas(nombres)}${trnEstilo()}`;
 }
 
 function trnFila(f) {
@@ -290,16 +291,29 @@ function trnFila(f) {
     <td class="n">${abierto ? (viejo ? "sin marcar" : "trabajando") : trnHoraSal(f)}</td>
     <td class="n">${abierto ? "—" : reloj(trnMs(f))}${f.corregido ? `<small class="trn-corr">corregido</small>` : ""}</td>
     <td class="n"><button class="chip trn-b" onclick="trnEditar('${f.id}')">${trnEdit === f.id ? "Cerrar" : "Corregir"}</button></td></tr>`;
-  if (trnEdit !== f.id) return fila;
-  return fila + `<tr class="trn-sel"><td colspan="6"><div class="trn-edit">
-    <div><label class="f" for="trnE_dia">Día del turno</label><input id="trnE_dia" type="date" value="${esc(f.dia)}" max="${HOY()}"></div>
-    <div><label class="f" for="trnE_ent">Entró</label><input id="trnE_ent" type="time" value="${trnHHMM(f.entrada)}"></div>
-    <div><label class="f" for="trnE_sal">Salió</label><input id="trnE_sal" type="time" value="${f.salida ? trnHHMM(f.salida) : ""}"></div>
-    <div class="trn-edit-b"><button class="btn trn-b" onclick="trnGuardarEdit('${f.id}')">Guardar</button>
-      <button class="btn ghost trn-b" onclick="trnBorrar('${f.id}')">Borrar turno</button></div>
-  </div><p class="hint">Una salida antes de la entrada cuenta como del día siguiente (turno que pasa la medianoche). Dejá "Salió" vacío si sigue trabajando.</p></td></tr>`;
+  return fila;
 }
-function trnEditar(id) { trnEdit = trnEdit === id ? null : id; pintar(); }
+// Formulario para corregir un turno: arriba de la tabla, para que no quede apretado en el celular.
+function trnFormEdit() {
+  const f = trnEdit && trnTodos().find(x => x.id === trnEdit);
+  if (!f) return "";
+  return `<div class="card trn-editc">
+    <b>Corregir turno de ${esc(trnCorto(f.persona))} · ${trnDDMM(f.dia)}</b>
+    <div class="trn-edit">
+      <div><label class="f" for="trnE_dia">Día del turno</label><input id="trnE_dia" type="date" value="${esc(f.dia)}" max="${HOY()}"></div>
+      <div><label class="f" for="trnE_ent">Entró</label><input id="trnE_ent" type="time" value="${trnHHMM(f.entrada)}"></div>
+      <div><label class="f" for="trnE_sal">Salió</label><input id="trnE_sal" type="time" value="${f.salida ? trnHHMM(f.salida) : ""}"></div>
+    </div>
+    <p class="hint">Si la salida es antes que la entrada, cuenta como del día siguiente (turno que pasa la medianoche). Dejá "Salió" vacío si sigue trabajando.</p>
+    <div class="trn-edit-b"><button class="btn trn-b" onclick="trnGuardarEdit('${f.id}')">Guardar</button>
+      <button class="btn ghost trn-b" onclick="trnEditar(null)">Cancelar</button>
+      <button class="btn ghost trn-b" onclick="trnBorrar('${f.id}')">Borrar turno</button></div>
+  </div>`;
+}
+function trnEditar(id) {
+  trnEdit = id && trnEdit !== id ? id : null; pintar();
+  if (trnEdit) { const c = document.querySelector(".trn-editc"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "center" }); }
+}
 function trnGuardarEdit(id) {
   const f = trnTodos().find(x => x.id === id); if (!f) return;
   const d = document.getElementById("trnE_dia").value, e = document.getElementById("trnE_ent").value, s = document.getElementById("trnE_sal").value;
@@ -402,11 +416,12 @@ function trnEstilo() {
   .trn-tabla .trn-falta{color:var(--warn)}
   .trn-tabla .chip{padding:6px 14px}
   .trn-sel td{background:var(--surf2)}
-  .trn-edit{display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}
+  .trn-editc{margin-bottom:var(--s3);box-shadow:var(--sombra),inset 0 0 0 1px var(--line2)}
+  .trn-edit{display:grid;gap:var(--s3);grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;margin-top:var(--s2)}
   .trn-edit .f{margin-top:0}
   .trn-edit input{min-height:48px}
-  .trn-edit-b{display:flex;gap:var(--s2);grid-column:1/-1}
-  .trn-edit-b .btn{margin:0}
+  .trn-edit-b{display:flex;flex-wrap:wrap;gap:var(--s2)}
+  .trn-edit-b .btn{margin:0;flex:1 1 120px;width:auto}
   .trn-tar{margin-top:var(--s4)}
   .trn-tar .f{margin-top:var(--s2)}
   </style>`;

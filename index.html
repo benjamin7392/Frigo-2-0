@@ -389,6 +389,11 @@ li.stk{gap:10px}
 .rapida-btn{margin-top:0;margin-bottom:var(--s3)}
 .pie-hoja.rapida{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pie-hoja.rapida .btn{margin-top:0}
+/* 5.0: piezas nuevas del núcleo (el sistema de diseño las puede pulir) */
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
+.interruptor{display:flex;gap:var(--s3);align-items:flex-start;margin:var(--s4) 0;cursor:pointer}
+.interruptor input{width:22px;height:22px;margin-top:2px;flex:none}
+.interruptor small{display:block;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -412,6 +417,13 @@ li.stk{gap:10px}
 
 <div class="capa" id="capa" hidden onclick="if(event.target===this)cerrarHoja()"><div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-label="Anotar"></div></div>
 <div class="toast" id="toast" role="status"></div>
+<!-- Módulos: cada uno se registra en FRIGO_MOD; el núcleo (abajo) los integra al arrancar. -->
+<script>window.FRIGO_MOD = [];</script>
+<script src="m-turno.js"></script>
+<script src="m-stock.js"></script>
+<script src="m-proveedores.js"></script>
+<script src="m-tablero.js"></script>
+<script src="m-cierre.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -420,15 +432,23 @@ li.stk{gap:10px}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "4.7";
+const VERSION = "5.0";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const pad = n => String(n).padStart(2, "0");
 
 /* ---------- fechas ----------
-   El día del negocio termina a las 6 de la mañana: lo que se vende el sábado a la 1 de la
-   madrugada es del sábado, y el cierre de caja de esa noche lo incluye. */
-const CORTE_HORAS = 6;
+   El día del negocio no termina a medianoche: el local abre de 14 a 02, y lo que se vende el
+   sábado a la 1 de la madrugada es del sábado. El corte sale del horario cargado en Ajustes
+   (4 horas después del cierre, sin pasar la apertura). Sin horario cargado: 6 de la mañana. */
+let CORTE_HORAS = 6;
+const horaNum = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? +m[1] + +m[2] / 60 : null; };
+function corteDesde(abre, cierra) {
+  const a = horaNum(abre), c = horaNum(cierra);
+  if (a === null || c === null) return 6;
+  if (c > a) return Math.min(4, a);             // cierra antes de medianoche: el día cambia de madrugada
+  return Math.max(0, Math.min(Math.floor(c) + 4, Math.floor(a)));
+}
 const diaDe = ts => { const d = new Date(ts); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); };
 const HOY = () => diaDe(Date.now() - CORTE_HORAS * 3600000);
 const correrDia = (dia, n) => { const [a,m,d] = dia.split("-").map(Number); const x = new Date(a, m-1, d+n); return diaDe(x); };
@@ -460,7 +480,13 @@ const suma = (a, k) => a.reduce((t, x) => t + (+x[k] || 0), 0);
    - cloud  : Firestore propio, si config.js trae las claves
    - local  : IndexedDB, solo este celular, 100% sin internet
    ============================================================ */
-const COLS = ["faltantes", "productos", "sabores", "ventas", "gastos", "cierres", "ajustes", "fichajes", "viajes", "pedidos"];
+/* Módulos (m-*.js): cada uno empuja a window.FRIGO_MOD un objeto con
+   { nombre, cols: { col: { ventana } }, destinos: { col: datos => … }, vistas: { v: fn },
+     padre: { v: "mas" }, mas: () => [[vista, título, subtítulo, visible]], hoy: () => html,
+     alEncender: () => … }.  Ver ARQUITECTURA.md. */
+const MODS = (window.FRIGO_MOD || []).filter(m => m && typeof m === "object");
+const COLS_BASE = ["faltantes", "productos", "sabores", "ventas", "gastos", "cierres", "ajustes", "fichajes", "viajes", "pedidos"];
+const COLS = [...new Set([...COLS_BASE, ...MODS.flatMap(m => Object.keys(m.cols || {}))])];
 
 function depositoLocal() {
   const cache = {}, oyentes = {};
@@ -468,7 +494,8 @@ function depositoLocal() {
   let bd = null;
 
   const abrir = () => new Promise((ok, mal) => {
-    const p = indexedDB.open("frigo", 2);
+    // La versión sube sola cuando un módulo suma una colección (nunca se sacan colecciones).
+    const p = indexedDB.open("frigo", 100 + COLS.length);
     p.onupgradeneeded = () => { const d = p.result; COLS.forEach(c => { if (!d.objectStoreNames.contains(c)) d.createObjectStore(c, { keyPath: "id" }); }); };
     p.onsuccess = () => ok(p.result);
     p.onerror = () => mal(p.error);
@@ -495,6 +522,9 @@ function depositoLocal() {
       avisar(col);
       await new Promise(ok => { const q = tx(col, "readwrite").put(cache[col].find(x => x.id === id)); q.onsuccess = ok; q.onerror = ok; });
     },
+    // Lo mismo que en la nube: traer un rango de días, o un documento suelto.
+    async traer(col, desde, hasta) { return (cache[col] || []).filter(x => x.dia >= desde && x.dia < hasta).map(x => ({ ...x })); },
+    async uno(col, id) { const x = (cache[col] || []).find(d => d.id === id); return x ? { ...x } : null; },
     async borrar(col, id) {
       cache[col] = cache[col].filter(x => x.id !== id); avisar(col);
       await new Promise(ok => { const q = tx(col, "readwrite").delete(id); q.onsuccess = ok; q.onerror = ok; });
@@ -523,6 +553,11 @@ function depositoClaude(db) {
 // (reportes, planilla, días viejos) se pide una sola vez cuando alguien la abre.
 const VIVO = 3;
 const VENTANA = { ventas: VIVO, gastos: VIVO, pedidos: VIVO, fichajes: 40, viajes: 40, cierres: 400 };
+MODS.forEach(m => Object.entries(m.cols || {}).forEach(([c, o]) => { if (o && o.ventana) VENTANA[c] = o.ventana; }));
+// { escuchar: false }: la colección no se escucha en vivo (se lee a pedido con D.traer / D.uno).
+const NO_ESCUCHAR = new Set(MODS.flatMap(m => Object.entries(m.cols || {}).filter(([c, o]) => o && o.escuchar === false).map(([c]) => c)));
+// { soloDueno: true }: solo la app del dueño la escucha (las reglas no se la dejan leer al resto).
+const SOLO_DUENO = new Set(MODS.flatMap(m => Object.entries(m.cols || {}).filter(([c, o]) => o && o.soloDueno).map(([c]) => c)));
 
 function depositoFirestore(auth, bd) {
   let pend = 0;
@@ -543,6 +578,7 @@ function depositoFirestore(auth, bd) {
       const s = await bd.collection(col).where("dia", ">=", desde).where("dia", "<", hasta).get();
       return s.docs.map(d => ({ ...d.data(), id: d.id }));
     },
+    async uno(col, id) { const d = await bd.doc(col + "/" + id).get(); return d.exists ? { ...d.data(), id: d.id } : null; },
     // Suma o resta sin pisar lo que haya cargado otro celular al mismo tiempo.
     sumar(col, id, campo, n, extra) {
       bd.doc(col + "/" + id).set({ ...(extra || {}), [campo]: firebase.firestore.FieldValue.increment(n) }, { merge: true }).catch(fallo);
@@ -590,8 +626,10 @@ const MENU_REAL = [
   ["t_torta", "Tortas", "Torta helada", 18000],
   ["o_agua5", "Promos", "5 palitos de agua", 3500], ["o_crema5", "Promos", "5 palitos de crema", 4000], ["o_bombon5", "Promos", "5 palitos bombón", 5000],
   ["o_cucu3", "Promos", "3 cucuruchones dulces", 2000], ["o_vas5", "Promos", "5 vasitos", 1000], ["o_doble3", "Promos", "3 conos dobles", 1000], ["o_amer3", "Promos", "3 conos americanos", 1000],
-  ["x_bano", "Extras", "Baño de chocolate", 500],
+  ["x_bano", "Extras", "Baño de chocolate", 0],
 ];
+// OJO: subir este número vuelve a cargar TODO el menú y pone el stock en 1. Para cambios
+// puntuales usar un arreglo de una sola vez, como arreglarBano().
 const MENU_VERSION = 2;
 const PAGOS = ["Efectivo","Transferencia"];
 // Para mostrar totales: las formas de hoy más cualquier otra que aparezca en ventas viejas.
@@ -661,6 +699,8 @@ let soloLectura = false, quien = "equipo", yo = null, relojVivo = null;
 let rol = "dueño", conGps = false, vigia = null, viajeEnCurso = null, ultimoGuardado = 0;
 
 const esDueno = () => rol === "dueño";
+// Ganancia real, margen y resultado: apagados hasta que el dueño lo decida (Más › Ajustes › Ganancia).
+const verGanancia = () => esDueno() && ajuste("verGanancia", false) === true;
 const ajuste = (k, d) => { const a = AJ.find(x => x.id === "cfg"); return a && a[k] !== undefined ? a[k] : d; };
 const setAjuste = (k, v) => D.guardar("ajustes", "cfg", { [k]: v });
 
@@ -800,6 +840,16 @@ const enNube = () => D && D.modo === "cloud";
 // Un fichaje abierto de hace más de 16 horas es una salida que alguien se olvidó de marcar:
 // no cuenta como turno actual (si no, las ventas de hoy se colgarían de ayer).
 const MAX_TURNO = 16 * 3600000;
+// Quiénes están trabajando ahora (marcaron "Llegó" y no "Se fue", hace menos de 16 h).
+const enTurno = () => FI.filter(f => !f.salida && Date.now() - f.entrada < MAX_TURNO).sort((a, b) => a.entrada - b.entrada);
+// A quién se le anota cada venta o gasto, sin pasos extra: la persona de este celular si está
+// de turno; si no, la única que está; si hay varias o ninguna, la de este celular.
+function quienAtiende() {
+  const t = enTurno();
+  if (t.some(f => f.persona === quien)) return quien;
+  return t.length === 1 ? t[0].persona : quien;
+}
+const fichajeAbiertoDe = persona => (enTurno().find(f => f.persona === persona) || {}).id || null;
 const miFichaje = () => FI.find(f => f.persona === quien && !f.salida && Date.now() - f.entrada < MAX_TURNO);
 const fichajeOlvidado = () => FI.find(f => f.persona === quien && !f.salida && Date.now() - f.entrada >= MAX_TURNO);
 function cerrarOlvidado(id) {
@@ -906,9 +956,9 @@ function vHoy() {
   ${nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
       ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : ""}
   ${cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
-  ${tarjetaFichaje()}${tarjetaViaje()}
+  ${tarjetaFichaje()}${tarjetaViaje()}${hoyEs ? tarjetaTransferencias() : ""}${deMods("hoy").join("")}
 
-  ${!esDueno() ? `<div class="hero">
+  ${!verGanancia() ? `<div class="hero">
     <span class="lab">Vendido ${hoyEs ? "hoy" : "ese día"}</span>
     <div class="big tnum">${$$(r.ventas)}</div>
     <span class="sub">${nV}</span>
@@ -928,7 +978,7 @@ function vHoy() {
   <details class="mas"${r.v.length ? "" : ""}>
     <summary>Ver detalle del día</summary>
     <div class="cuerpo">
-      ${esDueno() ? `<ul class="list">
+      ${verGanancia() ? `<ul class="list">
         <li><span>Ventas</span><b class="tnum">${$$(r.ventas)}</b></li>
         <li><span>Costo del helado</span><b class="tnum">−${$$(r.costo)}</b></li>
         <li><span>Gastos</span><b class="tnum">−${$$(r.gastos)}</b></li>
@@ -1161,7 +1211,7 @@ async function entregarPedido(id, formaPago) {
   try {
     // El id de la venta sale del pedido: aunque dos celulares lo toquen a la vez, queda una sola.
     await D.guardar("ventas", "ped_" + id, {
-      dia: HOY(), ts: Date.now(), por: quien, pago: formaPago, pedido: String(p.numero || ""), turno: (miFichaje() || {}).id || null,
+      dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, pedido: String(p.numero || ""), turno: fichajeAbiertoDe(quienAtiende()),
       items: items.map(({ desconocido, ...i }) => i), total, costo: suma(items, "c"),
     });
     await D.guardar("pedidos", id, { estado: "entregado", pago: formaPago });
@@ -1401,6 +1451,7 @@ function vMas() {
     ["prod", "Precios", "Qué vendés, a cuánto y cuánto helado gasta", esDueno()],
     ["datos", "Datos y respaldo", "Exportar para el contador, copia de seguridad", esDueno()],
   ];
+  deMods("mas").forEach(l => todos.push(...l));
   const items = todos.filter(x => x[3]);
   return `<h2>Más</h2>
   <ul class="list">${items.map(([v, t, s]) => `
@@ -1411,6 +1462,16 @@ function vMas() {
     <input id="fondo" type="text" inputmode="decimal" autocomplete="off" value="${pesos(ajuste("fondo", 0))}"
       onchange="setAjuste('fondo',cent(this.value));notificar('Guardado')">
     <p class="hint">Lo que queda siempre en la caja para dar vuelto. Se suma al efectivo que la app espera al cerrar.</p>
+    <div class="dos">
+      <div><label class="f" for="abre">Abre a las</label>
+        <input id="abre" type="time" value="${esc(ajuste("abre", ""))}" onchange="guardarHorario()"></div>
+      <div><label class="f" for="cierra">Cierra a las</label>
+        <input id="cierra" type="time" value="${esc(ajuste("cierra", ""))}" onchange="guardarHorario()"></div>
+    </div>
+    <p class="hint">Lo vendido después de medianoche cuenta para el día en que abriste. Hoy el día cambia a las ${pad(CORTE_HORAS)}:00.</p>
+    <label class="interruptor"><input type="checkbox" ${ajuste("verGanancia", false) === true ? "checked" : ""}
+      onchange="setAjuste('verGanancia',this.checked);notificar(this.checked ? 'Ganancia visible' : 'Ganancia oculta')">
+      <span>Mostrar ganancia, margen y costos <small>(apagado: todavía no se usa)</small></span></label>
   </div></details>` : ""}
   <h2>Apariencia</h2>
   <div class="seg">${[["noche", "Azul noche"], ["claro", "Azul claro"], ["auto", "Automático"]].map(([t, n]) =>
@@ -1423,6 +1484,12 @@ function vMas() {
   </div></details>`;
 }
 
+function guardarHorario() {
+  const a = $("#abre").value, c = $("#cierra").value;
+  setAjuste("abre", a); setAjuste("cierra", c);
+  CORTE_HORAS = corteDesde(a, c);
+  notificar("Horario guardado. El día cambia a las " + pad(CORTE_HORAS) + ":00");
+}
 // Balance del período: lo que entra, lo que cuesta lo vendido, cada rubro de gasto y el resultado.
 function balance(dias) {
   const rs = dias.map(resumen);
@@ -1433,6 +1500,13 @@ function balance(dias) {
   const totGastos = suma(gastos, "monto"), res = ventas - costo - totGastos;
   const compras = suma(rs, "compras"), retiros = suma(rs, "retiros");
   const fila = (t, v, cl = "", fuerte) => `<li${fuerte ? ' class="tot"' : ""}><span>${fuerte ? `<b>${t}</b>` : t}</span><b class="tnum ${cl}">${v}</b></li>`;
+  // Sin ganancia: lo que entró y lo que salió, sin costo, margen ni resultado.
+  if (!verGanancia()) return `<h2>Lo que entró y lo que salió</h2>
+  <ul class="list">
+    ${fila("Ventas", $$(ventas), "pos")}
+    ${rubros.map(([r, m]) => fila(esc(r), "−" + $$(m), "neg")).join("")}
+    ${fila("Salió en total", "−" + $$(totGastos), "neg", true)}
+  </ul>`;
   return `<h2>Balance</h2>
   <ul class="list">
     ${fila("Ventas", $$(ventas), "pos")}
@@ -1451,7 +1525,8 @@ function vRep() {
   const tot = ds => ds.reduce((a, d) => { const r = resumen(d); return { ventas: a.ventas + r.ventas, gastos: a.gastos + r.gastos, ganancia: a.ganancia + r.ganancia, n: a.n + r.v.length }; }, { ventas: 0, gastos: 0, ganancia: 0, n: 0 });
   const act = tot(dias), ant = tot(previos);
   const varia = ant.ventas ? Math.round(((act.ventas - ant.ventas) / ant.ventas) * 100) : null;
-  const serie = dias.map(d => ({ k: n <= 14 ? d.slice(8) : "", v: resumen(d).ganancia }));
+  const gan = verGanancia();
+  const serie = dias.map(d => ({ k: n <= 14 ? d.slice(8) : "", v: gan ? resumen(d).ganancia : resumen(d).ventas }));
 
   const ventasPeriodo = V.filter(x => dias.includes(x.dia));
   const porProd = {};
@@ -1470,21 +1545,21 @@ function vRep() {
     <button class="chip${n === v ? " on" : ""}" onclick="setAjuste('rango',${v});cargarHistoria(correrDia(HOY(), -2 * ${v}))">${t}</button>`).join("")}</div>
 
   <div class="hero espacio">
-    <span class="lab">Ganancia de ${n} días</span>
-    <div class="big tnum ${act.ganancia < 0 ? "neg" : ""}">${$$(act.ganancia)}</div>
-    <span class="sub">${act.n} venta${act.n === 1 ? "" : "s"} · vendiste ${$$(act.ventas)}${varia !== null ? ` · ${varia >= 0 ? "+" : "−"}${Math.abs(varia)}% vs. los ${n} días anteriores` : ""}</span>
+    <span class="lab">${gan ? "Ganancia" : "Vendido"} de ${n} días</span>
+    <div class="big tnum ${gan && act.ganancia < 0 ? "neg" : ""}">${$$(gan ? act.ganancia : act.ventas)}</div>
+    <span class="sub">${act.n} venta${act.n === 1 ? "" : "s"}${gan ? ` · vendiste ${$$(act.ventas)}` : ""}${varia !== null ? ` · ${varia >= 0 ? "+" : "−"}${Math.abs(varia)}% vs. los ${n} días anteriores` : ""}</span>
   </div>
 
   ${balance(dias)}
 
-  <h2>Ganancia por día</h2>
+  <h2>${gan ? "Ganancia" : "Ventas"} por día</h2>
   <div class="card">${barras(serie, { color: "var(--ink)" })}</div>
 
-  <details class="mas"><summary>Lo que más deja</summary><div class="cuerpo">
+  <details class="mas"><summary>${gan ? "Lo que más deja" : "Lo más vendido"}</summary><div class="cuerpo">
   ${ranking.length ? `<div class="scroll"><table>
-    <tr><th>Producto</th><th class="n">Unid.</th><th class="n">Vendido</th><th class="n">Margen</th></tr>
+    <tr><th>Producto</th><th class="n">Unid.</th><th class="n">Vendido</th>${gan ? `<th class="n">Margen</th>` : ""}</tr>
     ${ranking.slice(0, 12).map(([nom, a]) => `<tr><td>${esc(nom)}</td><td class="n">${a.u}</td>
-      <td class="n">${$$(a.t)}</td><td class="n ${a.t - a.c < 0 ? "neg" : "pos"}">${$$(a.t - a.c)}</td></tr>`).join("")}
+      <td class="n">${$$(a.t)}</td>${gan ? `<td class="n ${a.t - a.c < 0 ? "neg" : "pos"}">${$$(a.t - a.c)}</td>` : ""}</tr>`).join("")}
   </table></div>` : `<p class="vacio">Sin ventas en el período.</p>`}
   </div></details>
 
@@ -1505,15 +1580,42 @@ function turnosViejos() {
 // Transferencias del día: quien atiende mira el celular del negocio y marca "Llegó".
 const transferencias = d => delDia(V, d).filter(v => v.pago === "Transferencia").sort((a, b) => b.ts - a.ts);
 const sinVerificar = d => transferencias(d).filter(v => !v.ok);
-function verificar(id, ok) { D.guardar("ventas", id, { ok }).then(pintar).catch(fallo); }
+// Pendientes de todos los días en vivo (no solo hoy): una transferencia de anoche sin confirmar sigue apareciendo.
+const transfPendientes = () => V.filter(v => v.pago === "Transferencia" && !v.ok && v.dia >= correrDia(HOY(), -VIVO)).sort((a, b) => a.ts - b.ts);
+// "Ya llegó": queda guardado quién lo confirmó y a qué hora. Se puede volver atrás.
+function verificar(id, ok) {
+  D.guardar("ventas", id, ok ? { ok: true, okPor: quienAtiende(), okTs: Date.now() } : { ok: false, okPor: null, okTs: null })
+    .then(() => { pintar(); if (ok) notificar("Transferencia confirmada", "Deshacer", () => verificar(id, false)); }).catch(fallo);
+}
+// Cuando otro celular cobra por transferencia, acá suena y avisa (con la app abierta).
+let transfVistas = null;
+function avisarTransferencias(lista) {
+  const pend = lista.filter(v => v.pago === "Transferencia" && !v.ok);
+  if (transfVistas === null) { transfVistas = new Set(lista.map(v => v.id)); return; }
+  const nuevas = pend.filter(v => !transfVistas.has(v.id) && v.id !== (ultimaVenta || {}).id);
+  lista.forEach(v => transfVistas.add(v.id));
+  if (!nuevas.length || !puedeVender()) return;
+  timbre();
+  if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+  notificar("Transferencia de " + $$(nuevas[0].total) + " esperando confirmación", "Ver", () => irHoy("hoy"));
+}
+function tarjetaTransferencias() {
+  const t = transfPendientes(); if (!t.length || !puedeVender()) return "";
+  return `<section class="card transf" aria-label="Transferencias esperando confirmación">
+    <div class="tit-accion"><b>Esperando confirmación (${t.length})</b></div>
+    <p class="hint sin-arriba">Fijate en Mercado Pago y tocá <b>Ya llegó</b> cuando la veas.</p>
+    <ul class="list">${t.map(v => `<li><div class="ls"><b class="tnum">${$$(v.total)}</b>
+      <small>${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(v.por) : ""}</small></div>
+      <button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button></li>`).join("")}</ul></section>`;
+}
 function bloqueTransferencias() {
   const t = transferencias(dia); if (!t.length) return "";
   const faltan = t.filter(v => !v.ok).length;
   return `<h2>Transferencias</h2>
-    <p class="hint sin-arriba">${faltan ? `Mirá el celular del negocio y marcá las que llegaron. Faltan ${faltan}.` : "Todas verificadas."}</p>
+    <p class="hint sin-arriba">${faltan ? `${faltan} esperando confirmación. Fijate en Mercado Pago y tocá Ya llegó.` : "Todas confirmadas."}</p>
     <ul class="list">${t.map(v => `
-      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(v.por) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}</small></div>
-        <button class="chip${v.ok ? " on" : ""}" onclick="verificar('${v.id}',${!v.ok})" aria-pressed="${!!v.ok}">${v.ok ? "Llegó" : "Marcar que llegó"}</button></li>`).join("")}</ul>`;
+      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(v.por) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(v.okPor) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
+        <button class="chip${v.ok ? " on" : ""}" onclick="verificar('${v.id}',${!v.ok})" aria-pressed="${!!v.ok}">${v.ok ? "Llegó ✓" : "Ya llegó"}</button></li>`).join("")}</ul>`;
 }
 function bloqueTurno() {
   const f = dia === HOY() ? miFichaje() : null;
@@ -1611,7 +1713,7 @@ function vCerrar() {
   </ul>
   ${dia === HOY() ? `<button class="btn ghost" onclick="gastoRubro='Retiro';abrirHoja('gasto')">Sacar plata de la caja</button>` : ""}
   ${bloqueTransferencias()}
-  ${pend ? `<p class="aviso"><span>Hay ${pend} transferencia${pend > 1 ? "s" : ""} sin verificar. Revisalas antes de cerrar.</span></p>` : ""}
+  ${pend ? `<p class="aviso"><span>Hay ${pend} transferencia${pend > 1 ? "s" : ""} esperando confirmación. Revisalas antes de cerrar.</span></p>` : ""}
   ${turnosViejos()}
   <h2>Contar y cerrar</h2>
   <label class="f" for="contado">¿Cuánto contaste de verdad?</label>
@@ -1628,6 +1730,7 @@ function vProd() {
   if (!P.length) return `<h2>Precios</h2>
     <p class="hint">Todavía no cargaste nada. Podés empezar con el menú de FRIGO y después ajustar los precios.</p>
     ${esDueno() ? `<button class="btn" onclick="sembrar()">Cargar el menú de FRIGO</button>` : `<p class="vacio">Pedile al dueño que cargue el menú.</p>`}`;
+  if (!verGanancia()) modoPrecios = "precio";
   const sinPrecio = P.filter(p => !p.precio).length, costo = modoPrecios === "costo";
   const lineas = LINEAS.filter(l => P.some(p => p.linea === l));
   const campo = p => costo
@@ -1635,9 +1738,9 @@ function vProd() {
        ${!p.costo && costoDe(p) ? `<small class="auto">del balde</small>` : ""}`
     : `<span class="precio-campo">$<input class="mini tnum${p.precio ? "" : " falta"}" type="text" inputmode="decimal" autocomplete="off" value="${p.precio ? pesos(p.precio) : ""}" placeholder="0" aria-label="Precio de ${esc(p.nombre)}" onchange="editarProd('${p.id}','precio',this.value)"></span>`;
   return `<h2>Precios</h2>
-  ${esDueno() ? `<div class="seg">
+  ${esDueno() ? `${verGanancia() ? `<div class="seg">
       <button class="chip${costo ? "" : " on"}" onclick="modoPrecios='precio';pintar()">Precio de venta</button>
-      <button class="chip${costo ? " on" : ""}" onclick="modoPrecios='costo';pintar()">Costo</button></div>
+      <button class="chip${costo ? " on" : ""}" onclick="modoPrecios='costo';pintar()">Costo</button></div>` : ""}
     <p class="hint">${costo ? "El costo de los helados sale solo del precio del balde (en gris). Si escribís uno, manda el tuyo."
       : sinPrecio ? `Faltan ${sinPrecio} precio${sinPrecio > 1 ? "s" : ""}: lo que no tiene precio no aparece en los pedidos de clientes.` : "Tocá un precio para cambiarlo."}</p>`
     : `<p class="hint">Solo el dueño cambia precios.</p>`}
@@ -1704,7 +1807,7 @@ function pintarHoja() {
 }
 
 // La caja se abre con "Llegué": así queda quién atendía cada venta.
-const hayQueFichar = () => enNube() && puedeVender() && !esDueno() && !miFichaje() && !fichajeOlvidado();
+const hayQueFichar = () => enNube() && puedeVender() && !esDueno() && !enTurno().length;
 function hojaVenta() {
   const teclas = `<div class="tecla">${["1","2","3","4","5","6","7","8","9","00","0","←"].map(k => `<button onclick="tocarTecla('${k}')">${k}</button>`).join("")}</div>`;
   if (hayQueFichar()) return `<h3 class="tit">Abrí la caja</h3>
@@ -1811,7 +1914,7 @@ function hojaGasto() {
    ============================================================ */
 function tocarProducto(id) {
   const p = P.find(x => x.id === id); if (!p) return;
-  if (!p.precio) { precioPara = p; teclado = ""; pintarHoja(); return; }
+  if (!p.precio && !p.gratis) { precioPara = p; teclado = ""; pintarHoja(); return; }
   if (!p.mx) { ticket.push({ n: p.nombre, p: p.precio, c: costoDe(p), bal: baldesDe(p), s: [] }); pintarHoja(); return; }
   eligiendo = p; elegidos = []; pintarHoja();
 }
@@ -1868,7 +1971,7 @@ async function cobrar() {
   cobrando = true;
   const id = D.nuevoId();                       // id propio: dos toques no cobran dos veces
   const venta = {
-    dia: HOY(), ts: Date.now(), por: quien, pago, turno: (miFichaje() || {}).id || null,
+    dia: HOY(), ts: Date.now(), por: quienAtiende(), pago, turno: fichajeAbiertoDe(quienAtiende()),
     items: ticket.map(t => ({ n: t.n, p: t.p, c: t.c, bal: t.bal || 0, s: t.s })),
     total: suma(ticket, "p"), costo: suma(ticket, "c"),
   };
@@ -1887,7 +1990,7 @@ async function cobrarRapida(formaPago) {
   if (!(t > 0) || cobrando) return;
   cobrando = true;
   const id = D.nuevoId();
-  const venta = { dia: HOY(), ts: Date.now(), por: quien, pago: formaPago, turno: (miFichaje() || {}).id || null, rapida: true,
+  const venta = { dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, turno: fichajeAbiertoDe(quienAtiende()), rapida: true,
     items: [{ n: "Venta rápida", p: t, c: 0, bal: 0, s: [] }], total: t, costo: 0 };
   try {
     await D.guardar("ventas", id, venta);
@@ -1911,7 +2014,7 @@ async function registrarGasto() {
   guardandoGasto = true;
   const caja = gastoRubro === "Retiro" ? true : gastoCaja;
   try {
-    await D.guardar("gastos", D.nuevoId(), { dia: HOY(), ts: Date.now(), por: quien, concepto: gastoTxt.trim(), rubro: gastoRubro, monto, caja });
+    await D.guardar("gastos", D.nuevoId(), { dia: HOY(), ts: Date.now(), por: quienAtiende(), concepto: gastoTxt.trim(), rubro: gastoRubro, monto, caja });
     teclado = ""; gastoTxt = ""; gastoCaja = true; gastoRubro = "Insumos"; cerrarHoja(); pintar();
     notificar((gastoRubro === "Retiro" ? "Retiro de " : "Gasto de ") + $$(monto) + " registrado");
   } catch (e) { fallo(e); }
@@ -1978,7 +2081,7 @@ async function cerrarDia() {
 // Carga (o recarga) el menú real con sus precios. Borra los productos de prueba viejos (p0_…, p1_…).
 async function cargarMenuReal(viejos, conStock) {
   MENU_REAL.forEach(([id, linea, nombre, precio, mx = 0, litros = 0], k) =>
-    D.guardar("productos", id, { nombre, linea, precio: precio * 100, costo: (P.find(x => x.id === id) || {}).costo || 0, mx, litros, kg: 0, ord: k }));
+    D.guardar("productos", id, { nombre, linea, precio: precio * 100, gratis: !precio, costo: (P.find(x => x.id === id) || {}).costo || 0, mx, litros, kg: 0, ord: k }));
   (viejos || []).forEach(id => D.borrar("productos", id));
   if (conStock) MENU.forEach((n, i) => D.guardar("sabores", "s" + i, { nombre: n, baldes: 1, ord: i, activo: true }));
 }
@@ -2011,6 +2114,13 @@ async function migrarMenu() {
     pintar();
   } catch (e) { /* sin conexión o sin base todavía: se reintenta la próxima vez que abras */ }
   finally { migrando = false; }
+}
+// Una sola vez, en la app del dueño: el baño de chocolate es gratis (se anota a $0, sin pedir precio).
+// Toca solo ese producto; no cambia ningún otro precio ni el stock.
+async function arreglarBano() {
+  if (!D || !esDueno() || ajuste("banoGratis", false) || (window.FRIGO && window.FRIGO.sinMigrar)) return;
+  const b = P.find(p => p.id === "x_bano"); if (!b) return;
+  try { await D.guardar("productos", "x_bano", { precio: 0, gratis: true }); await setAjuste("banoGratis", true); } catch (e) {}
 }
 async function agregarProd() {
   const n = $("#pn").value.trim(), p = cent($("#pp").value);
@@ -2108,6 +2218,9 @@ async function importar() {
    ============================================================ */
 const VISTAS = { compras: vCompras, hoy: vHoy, mov: vMov, pedidos: vPedidos, faltan: vFaltan, mas: vMas, rep: vRep, cerrar: vCerrar, prod: vProd, datos: vDatos, personal: vPersonal, jornada: vJornada };
 const PADRE = { compras: "faltan", rep: "mas", cerrar: "mas", prod: "mas", datos: "mas", personal: "mas", mov: "mas" };
+MODS.forEach(m => { Object.assign(VISTAS, m.vistas || {}); Object.assign(PADRE, m.padre || {}); });
+// Un módulo que falla no tira abajo la app: su bloque no se muestra y queda el error en la consola.
+const deMods = (clave, ...args) => MODS.map(m => { try { return m[clave] ? m[clave](...args) : null; } catch (e) { console.error(m.nombre, e); return null; } }).filter(x => x != null);
 
 function pintar() {
   if (!D) return;
@@ -2259,15 +2372,16 @@ async function publicarMenu() {
   } catch (e) { menuPublicado = null; }
 }
 async function encender() {
-  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
-                     cierres: x => C = x, ajustes: x => AJ = x, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
+  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
+                     cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
+  MODS.forEach(m => Object.assign(destinos, m.destinos || {}));
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).
   escuchas.forEach(f => { try { f(); } catch (e) {} });
   P = []; S = []; V = []; G = []; C = []; AJ = []; FI = []; VJ = []; PD = []; FA = [];
-  VL = []; GL = []; HV = []; HG = []; histDesde = null; pedidosVistos = null; menuPublicado = null;
+  VL = []; GL = []; HV = []; HG = []; histDesde = null; pedidosVistos = null; menuPublicado = null; transfVistas = null;
   // El cadete lee el menú público (precios sin costos) para saber cuánto cobrar.
   const mias = enNube() && esCadete() ? ["fichajes", "viajes", "pedidos", "menu"] : COLS;
-  escuchas = mias.map(col => D.ver(col, datos => {
+  escuchas = mias.filter(col => destinos[col] && !NO_ESCUCHAR.has(col) && (!SOLO_DUENO.has(col) || esDueno() || !enNube())).map(col => D.ver(col, datos => {
     destinos[col](datos.slice().sort((a, b) => (b.ts || b.entrada || 0) - (a.ts || a.entrada || 0) || (a.ord || 0) - (b.ord || 0)));
     if (col === "productos") P.sort((a, b) => (a.ord || 0) - (b.ord || 0));
     pintar();
@@ -2285,6 +2399,8 @@ async function encender() {
   $("#nav").hidden = esCadete();
   pintar();
   setTimeout(migrarMenu, 2500);
+  setTimeout(arreglarBano, 4000);
+  deMods("alEncender");
 }
 
 (async function arrancar() {

@@ -43,7 +43,7 @@ service cloud.firestore {
       allow create: if vende() && noFutura(request.resource.data.ts)
         && request.resource.data.total is number && request.resource.data.total >= 0;
       // Quien vende solo puede marcar que una transferencia llegó (campo ok).
-      allow update: if dueno() || (vende() && cambia(['ok', 'id']) && request.resource.data.ok is bool);
+      allow update: if dueno() || (vende() && cambia(['ok', 'okPor', 'okTs', 'id']) && request.resource.data.ok is bool);
       allow delete: if dueno() || (vende() && recien());
     }
     match /gastos/{id} {
@@ -64,14 +64,19 @@ service cloud.firestore {
 
     // Horarios y viajes: cada uno marca lo suyo. Al cerrar, solo puede cargar la salida
     // (o la llegada y el recorrido del viaje): no puede correr la hora de entrada.
+    // 5.0: pantalla de turno con una tarjeta por persona. Desde cualquier celular del local se marca
+    // "Llegó" o "Se fue" de cualquiera del equipo. Un toque por error se deshace en los primeros 10 minutos.
+    // Corregir horas viejas es cosa del dueño.
     match /fichajes/{id} {
       allow read:   if personal();
-      allow create: if dueno() || (personal() && request.resource.data.correo == correo()
+      allow create: if dueno() || (personal() && request.resource.data.persona is string
         && request.resource.data.salida == null && noFutura(request.resource.data.entrada));
       allow update: if dueno()
-        || (personal() && resource.data.correo == correo() && resource.data.salida == null && cambia(['salida'])
-            && noFutura(request.resource.data.salida));
-      allow delete: if dueno();
+        || (personal() && resource.data.salida == null && cambia(['salida', 'salidaPor'])
+            && noFutura(request.resource.data.salida))
+        || (personal() && resource.data.salida is number && request.time.toMillis() - resource.data.salida < 600000
+            && cambia(['salida', 'salidaPor']) && request.resource.data.salida == null);
+      allow delete: if dueno() || (personal() && request.time.toMillis() - resource.data.entrada < 600000);
     }
     match /viajes/{id} {
       allow read:   if personal();
@@ -82,6 +87,18 @@ service cloud.firestore {
             && cambia(['puntos', 'metros', 'llegada', 'hasta']));
       allow delete: if dueno();
     }
+
+    // ---------- 5.0 ----------
+    // Stock de productos e insumos (Hay / Poco / No hay) y el registro de cada marca.
+    match /items/{id}     { allow read: if entro(); allow create, update: if vende(); allow delete: if dueno(); }
+    match /faltas/{id}    { allow read: if vende(); allow create: if vende() && noFutura(request.resource.data.ts); allow update, delete: if dueno(); }
+    // Proveedores, compras y pagos: solo el dueño.
+    match /proveedores/{id} { allow read, write: if dueno(); }
+    match /compras/{id}     { allow read, write: if dueno(); }
+    match /pagosprov/{id}   { allow read, write: if dueno(); }
+    // Resúmenes por día para el tablero y tarifas del personal: solo el dueño.
+    match /resumenes/{id}   { allow read, write: if dueno(); }
+    match /privado/{id}     { allow read, write: if dueno(); }
 
     // Pedidos de clientes: el cliente crea el suyo y ve solo el suyo, con forma controlada.
     // El precio que manda el cliente NO se usa: la app del local cobra con su propio menú.

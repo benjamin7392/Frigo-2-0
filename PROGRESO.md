@@ -19,7 +19,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] (c) Entrada, salida y horas — `m-turno.js` — 8302 (43/43 pruebas)
 - [x] (d) Stock, inventario y mensaje — `m-stock.js` — 8303 (73/73 pruebas)
 - [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
-- [ ] (f) Tablero y estadísticas — `m-tablero.js` — 8305
+- [x] (f) Tablero y estadísticas — `m-tablero.js` — 8305 (45/45 pruebas)
 - [ ] (e) Investigación Mercado Pago, avisos con la app cerrada y límites gratis — `docs/INVESTIGACION.md`
 - [x] (h) Ganancia apagada — núcleo
 
@@ -39,3 +39,5 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [ ] vHoy: sacar la línea urgente "Sin stock: …" (la reemplaza el bloque de stock).
 - [ ] avisarSinStock: ir a stkIrFalta() si existe.
 - [ ] Sacar vCompras/textoCompra/sugerencias/cambiarCompra sin uso (opcional).
+- [ ] anular() e importar(): tabOlvidarDia(dia) para días viejos (resumen desactualizado).
+- [ ] destino ventas: venta nueva de un día viejo (subida tarde sin señal) → tabOlvidarDia.

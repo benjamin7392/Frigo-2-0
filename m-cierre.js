@@ -364,11 +364,16 @@ function cieVistaDia() {
   // Cerrado: se muestra lo guardado, no se recalcula.
   if (ci && est === "cerrado") {
     const r = cieDelDia(d);
-    const desp = delDia(V, d).filter(v => v.ts > ci.ts);
+    // Lo cargado o anulado después: contra lo que contó el resumen guardado (los cierres viejos, por hora).
+    const vs = delDia(V, d), desp = vs.filter(v => v.ts > ci.ts);
+    const extra = ci.resumen ? suma(vs, "total") - (ci.resumen.ventas || 0) : suma(desp, "total");
+    const extraN = ci.resumen ? vs.length - (ci.resumen.nVentas || 0) : desp.length;
+    const extraEf = ci.resumen ? suma(vs.filter(v => v.pago === "Efectivo"), "total") - (ci.resumen.efectivo || 0) : suma(desp.filter(v => v.pago === "Efectivo"), "total");
     h += `<div class="hero"><span class="lab">Diferencia</span>
       <div class="big tnum ${cieDifClase(ci.dif)}">${esc(cieDifTxt(ci.dif))}</div>
       <span class="sub">Cerrado a las ${hora(ci.ts)}${ci.por ? " por " + esc(ci.por) : ""}${ci.historial && ci.historial.length > 1 ? " · cerrado de nuevo" : ""}</span></div>
-      ${desp.length ? `<p class="aviso"><span>Se cargaron ${$$(suma(desp, "total"))} después del cierre (${desp.length} venta${desp.length > 1 ? "s" : ""}, ${$$(suma(desp.filter(v => v.pago === "Efectivo"), "total"))} en efectivo). No están en este cierre.${dueno ? " Si hay que sumarlas, reabrilo." : " Avisale al dueño."}</span></p>` : ""}
+      ${extra > 0 ? `<p class="aviso"><span>Se cargaron ${$$(extra)} después del cierre${extraN > 0 ? ` (${extraN} venta${extraN > 1 ? "s" : ""}, ${$$(Math.max(0, extraEf))} en efectivo)` : ""}. No están en este cierre.${dueno ? " Si hay que sumarlas, reabrilo." : " Avisale al dueño."}</span></p>`
+        : extra < 0 ? `<p class="aviso"><span>Se anularon ${$$(-extra)} en ventas después del cierre. El cierre las sigue contando.${dueno ? " Si hay que sacarlas, reabrilo." : " Avisale al dueño."}</span></p>` : ""}
       ${ci.nota ? `<p class="hint">Nota: ${esc(ci.nota)}</p>` : ""}
       ${ci.resumen ? cieSeccionesHtml(cieSecciones(r, { dueno, guardado: true }))
         : `<ul class="list espacio"><li><span>Efectivo que esperaba la app</span><b class="tnum">${$$(ci.esperado)}</b></li>

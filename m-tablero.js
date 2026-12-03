@@ -311,6 +311,7 @@ function tabBloqueFaltantes(r) {
     const f = (frec || []).map(x => Array.isArray(x) ? [x[0], +x[1] || 0] : [nombreDe(x), +(x.veces ?? x.n ?? x.cant ?? 0)]).filter(x => x[0]).sort((a, b) => b[1] - a[1]).slice(0, 10);
     frecHtml = f.length ? `<h2>Lo que falta más seguido</h2>${tabRanking(f.map(([n, v]) => [n, v, tabNum(v) + " vez" + (v === 1 ? "" : "es")]), f[0][1])}`
       : `<p class="hint">En estas fechas no se marcó nada como faltante.</p>`;
+    if (r.desde < correrDia(HOY(), -40)) frecHtml += `<p class="hint">Lo que faltó se cuenta de los últimos 40 días.</p>`;
   }
   return tabTarjeta("Faltantes", viejo ? "Los sabores sin stock y lo anotado como faltante, ahora." : "Lo que está marcado como Poco o No hay ahora, y lo que faltó más veces en las fechas elegidas.", actHtml + frecHtml);
 }

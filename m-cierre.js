@@ -102,7 +102,7 @@ function cieAsegurar(desde) {
   if (cieListo(desde)) return Promise.resolve();
   if (typeof cargarHistoria !== "function") return Promise.resolve();
   // Si falló hace poco (sin señal), no se reintenta en cada repintado.
-  if (!cieTrayendo.has(desde) && Date.now() - (cieIntento[desde] || 0) < 20000) return new Promise(() => {});
+  if (!cieTrayendo.has(desde) && Date.now() - (cieIntento[desde] || 0) < 20000) return new Promise(ok => setTimeout(ok, 20000 - (Date.now() - cieIntento[desde])));
   if (!cieTrayendo.has(desde)) {
     cieIntento[desde] = Date.now();
     cieTrayendo.add(desde);

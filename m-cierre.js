@@ -20,6 +20,8 @@
 
 let cieCerrando = false;
 let cieTar = null, cieTarTs = 0, cieTarPidiendo = false;    // tarifas (solo dueño)
+let cieTarFallo = false;                                     // no se pudieron leer: se reintenta al volver a entrar a la pantalla
+let cieSemCarga = null, cieSemError = 0;                     // resúmenes de días viejos para el cierre semanal
 let cieLunes = null;                                         // semana elegida en "cierresem"
 let cieHistDesde = null, cieHistHasta = null, cieHistTipo = "todos";
 let cieTrayendo = new Set(), cieIntento = {};
@@ -41,7 +43,6 @@ let cieOlv = [];                                             // salidas sin marc
   .cie-sal{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
   .cie-sal input{width:118px;min-height:48px}
   .cie-olv .list li{flex-wrap:wrap}
-  .cie-estado{display:inline-block;font-size:var(--t-xs);color:var(--mute);border-radius:999px;padding:1px 9px;box-shadow:inset 0 0 0 1px var(--line2);margin-left:6px;vertical-align:1px}
   .cie-hist li{cursor:pointer}
   .cie-fechas{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
   .cie-fechas input{min-height:48px}
@@ -51,6 +52,26 @@ let cieOlv = [];                                             // salidas sin marc
   .cie td.n,.cie th.n{text-align:right}
   .cie .scroll{overflow-x:auto;background:var(--surf);border-radius:var(--r2)}
   .cie-acciones{display:grid;gap:var(--s2);margin-top:var(--s4)}
+  .cie .hero{padding-top:0}
+  .cie-contar{margin-top:var(--s2)}
+  .cie-contar input{width:100%;font-size:22px;min-height:52px}
+  .cie-contar .f:first-child{margin-top:0}
+  #cie-dif{min-height:1.5em;margin:var(--s2) 0 0}
+  .cie-barra{margin-top:var(--s3)}
+  .cie-barra .btn{width:100%}
+  .cie-barra .hint{margin:0 0 6px}
+  .cie-tareas>*{margin-top:var(--s3)}
+  .cie-tareas>h2{margin:var(--s5) 0 0}
+  .cie details.mas.cie-detalle{margin-top:var(--s4)}
+  .cie .list li.tocable,.cie tr.tocable td{min-height:48px;height:48px}
+  .cie .estado{margin-left:6px;vertical-align:1px}
+  .cie-err .btn{width:100%;margin-top:var(--s2)}
+  @media (max-width:599.98px){
+    .cie-barra{position:fixed;left:0;right:0;bottom:calc(69px + env(safe-area-inset-bottom,0px));z-index:25;margin:0;
+      padding:10px max(16px,env(safe-area-inset-left,0px));background:var(--surf);box-shadow:0 -1px 0 var(--line),0 -6px 16px rgba(30,25,15,.06)}
+    body.escribiendo .cie-barra{bottom:0}
+    .cie.con-barra{padding-bottom:96px}
+  }
   @media (min-width:900px){
     .cie .grilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);align-items:start}
     .cie .grilla>.cie-sec{margin-top:0}
@@ -84,10 +105,15 @@ const cieEstado = ci => !ci ? "abierto" : (ci.estado || "cerrado");
 const cieDifTxt = dif => dif === 0 ? "Cuadra" : dif > 0 ? "Sobra " + $$(dif) : "Falta " + $$(-dif);
 const cieDifClase = dif => dif < 0 ? "neg" : "";
 const cieFin = l => correrDia(l, 6);
-const cieSemTxt = l => { const a = l.split("-").map(Number), b = cieFin(l).split("-").map(Number);
-  return "lun " + a[2] + "/" + a[1] + " al dom " + b[2] + "/" + b[1]; };
+const cieDM = d => d.slice(8, 10) + "/" + d.slice(5, 7);                       // 03/12
+const cieDMA = d => cieDM(d) + "/" + d.slice(0, 4);                              // 03/12/2026
+const cieFechaA = d => lindo(d).split(" ")[0] + " " + cieDMA(d);                 // jue 03/12/2026
+const cieDiaC = d => lindo(d).split(" ")[0] + " " + cieDM(d);                    // jue 03/12
+const cieSemTxt = l => "lun " + cieDM(l) + " al dom " + cieDM(cieFin(l));
+const cieSemTxtA = l => "lun " + cieDM(l) + " al dom " + cieDMA(cieFin(l));
 const ciePct = (a, b) => b > 0 ? Math.round(Math.abs(a - b) / b * 100) : null;
-const cieHoraLinda = ms => reloj(ms);
+const cieHoraLinda = ms => reloj(ms).replace(/ (h|min)\b/g, "\u00a0$1");        // 5 h 20 min, sin cortes
+const cieNom = n => nomCorto(n || "");
 const cieNum = c => pesos(c || 0).toFixed(2).replace(".", ",");
 function cieSoltar() { const f = document.activeElement; if (f && f.blur && f !== document.body) f.blur(); }
 
@@ -110,16 +136,26 @@ function cieAsegurar(desde) {
   }
   return Promise.resolve(typeof trayendo !== "undefined" ? trayendo : null);
 }
+// ¿Falló la última vez que se intentó traer ese día (y no se está trayendo ahora)?
+const cieFallo = desde => !!(cieIntento[desde] && typeof histError !== "undefined" && histError >= cieIntento[desde] && !cieTrayendo.has(desde));
+function cieReintentar(desde) { histError = 0; delete cieIntento[desde]; cieSemError = 0; pintar(); }
+const cieErrorHtml = (txt, desde) => `<div class="cie-err"><p class="vacio">${esc(txt)} Revisá la conexión.</p>
+  <button class="btn" onclick="cieReintentar('${desde}')">Probar de nuevo</button></div>`;
+// Al entrar a una pantalla del cierre (no en cada repintado) se vuelve a probar lo que falló.
+function cieEntrando() { if (!document.querySelector("#app .cie")) cieTarFallo = false; }
+
 // Tarifas del personal: solo el dueño las puede leer. Se piden de nuevo cada minuto como mucho.
+// Si la lectura falla NO se guarda "sin tarifas" (sería falso): se avisa y se reintenta al volver a la pantalla.
 function cieTarifas() {
   if (!esDueno() || !D || !D.uno) return Promise.resolve(null);
-  if (cieTarPidiendo || Date.now() - cieTarTs < 60000) return Promise.resolve(cieTar);
+  if (cieTarPidiendo || cieTarFallo || (cieTar && Date.now() - cieTarTs < 60000)) return Promise.resolve(cieTar);
   cieTarPidiendo = true;
-  return D.uno("privado", "tarifas").then(x => { cieTar = x || {}; }).catch(() => { cieTar = {}; })
-    .then(() => { cieTarTs = Date.now(); cieTarPidiendo = false; return cieTar; });
+  return Promise.resolve().then(() => D.uno("privado", "tarifas"))
+    .then(x => { cieTar = x || {}; cieTarTs = Date.now(); cieTarFallo = false; }, e => { console.warn("cierre", e); cieTarFallo = true; })
+    .then(() => { cieTarPidiendo = false; return cieTar; });
 }
 function ciePedirTarifas() {
-  if (!esDueno() || cieTarPidiendo || Date.now() - cieTarTs < 60000) return;
+  if (!esDueno() || cieTarPidiendo || cieTarFallo || (cieTar && Date.now() - cieTarTs < 60000)) return;
   cieTarifas().then(() => pintar());
 }
 // Hay tarifas útiles para alguien: { dia } o { hora } mayor que cero.
@@ -137,13 +173,14 @@ function cieHorasDia(d) {
   return nombres.map(persona => {
     if (typeof trnHoras === "function") {
       try { const h = trnHoras(persona, d, correrDia(d, 1));
-        if (h && typeof h.ms === "number") return { persona, ms: h.ms, dias: h.dias || (h.ms > 0 ? 1 : 0), turnos: (h.turnos || []).length }; }
+        if (h && typeof h.ms === "number") return { persona, ms: h.ms, dias: h.dias || (h.ms > 0 ? 1 : 0), turnos: (h.turnos || []).length,
+          abiertos: Array.isArray(h.turnos) ? h.turnos.filter(f => !f.salida).length : (h.abiertos || 0) }; }
       catch (e) { console.error("cierre", e); }
     }
     // Sin el módulo de turnos: solo turnos con salida real (nunca se inventa una hora).
     const fs = FI.filter(f => f.dia === d && f.persona === persona);
     const ms = fs.reduce((t, f) => t + (typeof f.salida === "number" && f.salida > f.entrada ? f.salida - f.entrada : 0), 0);
-    return { persona, ms, dias: fs.length ? 1 : 0, turnos: fs.length };
+    return { persona, ms, dias: ms > 0 ? 1 : 0, turnos: fs.length, abiertos: fs.filter(f => !f.salida).length };
   });
 }
 function cieFaltantes() {
@@ -195,11 +232,49 @@ function cieDelDia(d) {
   return { ...r, guardado: false };
 }
 
-// Semana de lunes a domingo (días del negocio). Los días cerrados aportan lo guardado.
+/* Semana de lunes a domingo (días del negocio). Para no traer las ventas de 14 días en cada sesión:
+   - un día cerrado aporta su resumen guardado (los cierres ya se escuchan: cero lecturas extra);
+   - los días recientes (o ya traídos) se calculan con lo que hay en memoria;
+   - los demás salen de los resúmenes del tablero (`resumenes`, un documento por día). */
+const cieCerradoConResumen = d => { const ci = cieCierre(d); return !!(ci && cieEstado(ci) === "cerrado" && ci.resumen); };
+const cieHayTab = () => typeof tabCargarPeriodo === "function" && typeof tabMem !== "undefined";
+// Del resumen del tablero al formato del cierre (sin el detalle de caja: se marca como parcial).
+function cieDeTab(t, d) {
+  const pp = t.porPago || {}, pn = t.porPagoN || {}, rub = t.porRubro || {};
+  const prov = (rub.Proveedores || 0) + (rub.Proveedor || 0), ventas = t.ventas || 0, ef = pp.Efectivo || 0, tr = pp.Transferencia || 0;
+  return { dia: d, parcial: true, nVentas: t.n || 0, ventas, efectivo: ef, transferencia: tr, otrosMedios: ventas - ef - tr,
+    medios: Object.keys(pp).map(m => ({ medio: m === "Sin dato" ? "Sin forma de pago" : m, monto: pp[m] || 0, n: pn[m] || 0 })).filter(m => m.n),
+    transfPendN: t.transfSinOk || 0, transfPend: t.transfSinOkM || 0, proveedores: prov, provCaja: 0, provFuera: 0,
+    rubros: Object.entries(rub).filter(([k]) => k !== "Proveedores" && k !== "Proveedor").map(([rubro, monto]) => ({ rubro, monto, fuera: 0, n: 0 })).sort((a, b) => b.monto - a.monto),
+    otrosGastos: (t.gastos || 0) - prov, retiros: t.retiros || 0, nRetiros: 0, salidasCaja: 0, horas: cieHorasDia(d) };
+}
+function cieDiaSemana(d) {
+  const ci = cieCierre(d);
+  if (cieCerradoConResumen(d) || cieListo(d)) return cieDelDia(d);
+  if (cieHayTab() && tabMem.has(d)) { const r = cieDeTab(tabMem.get(d), d); return ci && cieEstado(ci) === "cerrado" ? { ...r, contado: ci.contado, dif: ci.dif } : r; }
+  return cieDelDia(d);
+}
+// Días de la semana (y de la anterior) que todavía no están en memoria.
+function cieSemFaltan(l) {
+  const hoy = HOY(), r = [];
+  for (let i = -7; i < 7; i++) { const d = correrDia(l, i); if (d <= hoy && !cieCerradoConResumen(d) && !cieListo(d) && !(cieHayTab() && tabMem.has(d))) r.push(d); }
+  return r;
+}
+function cieCargarSemana(l) {
+  const f = cieSemFaltan(l);
+  if (!f.length) return Promise.resolve();
+  if (!cieHayTab()) return cieAsegurar(f[0]);
+  if (cieSemCarga) return cieSemCarga;
+  const tramos = typeof tabTramos === "function" ? tabTramos(f) : [[f[0], f[f.length - 1]]];
+  cieSemCarga = (async () => { for (const [a, b] of tramos) await tabCargarPeriodo(a, b); })()
+    .catch(e => { console.warn("cierre", e); cieSemError = Date.now(); throw e; })
+    .finally(() => { cieSemCarga = null; });
+  return cieSemCarga;
+}
 function cieCalcularSemana(l) {
   const hoy = HOY(), dias = [];
   for (let i = 0; i < 7; i++) { const d = correrDia(l, i); if (d <= hoy) dias.push(d); }
-  const rs = dias.map(d => ({ d, r: cieDelDia(d), ci: cieCierre(d) }));
+  const rs = dias.map(d => ({ d, r: cieDiaSemana(d), ci: cieCierre(d) }));
   const tot = k => rs.reduce((t, x) => t + (+x.r[k] || 0), 0);
   const juntar = (campo, clave, extra) => {
     const m = new Map();
@@ -225,7 +300,7 @@ function cieCalcularSemana(l) {
     retiros: tot("retiros"), nRetiros: tot("nRetiros"), salidasCaja: tot("salidasCaja"),
     horas: juntar("horas", "persona", ["ms", "dias", "turnos"]).sort((a, b) => String(a.persona).localeCompare(String(b.persona), "es")),
     horasMs: rs.reduce((t, x) => t + (x.r.horas || []).reduce((s, h) => s + (h.ms || 0), 0), 0),
-    difTotal: filas.reduce((t, f) => t + (f.dif || 0), 0),
+    difTotal: filas.reduce((t, f) => t + (f.dif || 0), 0), parcial: rs.some(x => x.r.parcial),
     diasCerrados: filas.filter(f => f.estado === "cerrado").length,
     diasSinCerrar: filas.filter(f => f.estado === "sin cerrar" || f.estado === "reabierto").map(f => f.dia),
   };
@@ -252,9 +327,11 @@ async function cieResumenDia(d, op) {
   return cieDelDia(d);
 }
 async function cieResumenSemana(l) {
-  await cieAsegurar(correrDia(l, -7));
+  await cieCargarSemana(l);
   return cieCalcularSemana(l);
 }
+// La semana anterior sin nada cargado: no se compara (sería "antes $0 · Sube…").
+const cieSinAnterior = a => !a || (!a.nVentas && CIE_COMPARA.every(([k]) => !a[k]));
 
 /* ---------- secciones del resumen (una sola fuente para pantalla e impresión) ---------- */
 // fila: [texto, valor, { cls, sub, tot }]
@@ -270,7 +347,7 @@ function cieSecciones(r, op) {
   ], notas: ["Fiado: la app todavía no lo registra."] });
 
   const filasSal = [];
-  filasSal.push(["Pagos a proveedores", $$(r.proveedores), { sub: r.proveedores ? "de la caja " + $$(r.provCaja) + (r.provFuera ? " · por transferencia " + $$(r.provFuera) : "") : "" }]);
+  filasSal.push(["Pagos a proveedores", $$(r.proveedores), { sub: r.proveedores && !r.parcial ? "de la caja " + $$(r.provCaja) + (r.provFuera ? " · por transferencia " + $$(r.provFuera) : "") : "" }]);
   (r.rubros || []).forEach(x => filasSal.push([x.rubro, $$(x.monto), { sub: x.fuera ? (x.fuera === x.monto ? "no salió de la caja" : $$(x.fuera) + " no salió de la caja") : "" }]));
   if (!(r.rubros || []).length) filasSal.push(["Otros gastos", $$(0)]);
   filasSal.push(["Retiros", $$(r.retiros), { sub: r.nRetiros ? r.nRetiros + " retiro" + (r.nRetiros > 1 ? "s" : "") + " · no es gasto" : "" }]);
@@ -298,20 +375,27 @@ function cieSecciones(r, op) {
   const horas = r.horas || [];
   const conTar = op.dueno && horas.some(h => cieTarDe(h.persona));
   const filasH = horas.map(h => {
+    // Solo con un turno sin salida (trabajando ahora u olvidado): todavía no suma horas ni día; no se muestra "$0".
+    if (!h.ms && !h.dias && h.abiertos && !op.semana)
+      return [cieNom(h.persona), "Sin salida", { sub: "todavía no suma · " + (h.turnos || 0) + " turno" + (h.turnos === 1 ? "" : "s") }];
     const sueldo = op.dueno ? cieSueldo(h) : null;
-    return [h.persona, sueldo !== null ? $$(sueldo) : cieHoraLinda(h.ms),
+    return [cieNom(h.persona), sueldo !== null ? $$(sueldo) : cieHoraLinda(h.ms),
       { sub: (sueldo !== null ? cieHoraLinda(h.ms) + " · " : "") + (op.semana ? h.dias + " día" + (h.dias === 1 ? "" : "s") : (h.turnos || 0) + " turno" + (h.turnos === 1 ? "" : "s")) }];
   });
   const notasH = [];
   if (!horas.length) notasH.push("Nadie marcó entrada este " + (op.semana ? "período" : "día") + ".");
   else if (op.dueno && conTar) notasH.push("Sueldo calculado con las tarifas cargadas. No es un pago anotado.");
-  else if (op.dueno) notasH.push("Sin tarifas cargadas: solo horas. Cargalas en Más › Horas del equipo.");
+  else if (op.dueno && cieTarFallo && !cieTar) notasH.push("No se pudieron leer las tarifas: se muestran solo las horas.");
+  else if (op.dueno && cieTar) notasH.push("Sin tarifas cargadas: solo horas. Cargalas en Más › Horas del equipo.");
   s.push({ t: op.dueno && conTar ? "Sueldos según horas" : "Horas trabajadas", filas: filasH, notas: notasH });
 
-  if (!op.semana) {
+  // La foto de las transferencias al cerrar va en lo guardado y en papel; el día abierto ya las lista arriba (sin repetir).
+  if (!op.semana && (op.guardado || op.imprimir)) {
     s.push({ t: "Transferencias esperando confirmación", filas: [
       [r.transfPendN ? r.transfPendN + " sin confirmar" : "Ninguna", $$(r.transfPend || 0)],
-    ], notas: op.guardado && r.transfPendN ? ["Así estaban al cerrar. Abajo ves cómo están ahora."] : [] });
+    ], notas: op.guardado && r.transfPendN ? ["Así estaban al cerrar."] : [] });
+  }
+  if (!op.semana) {
     const f = r.faltantes || [];
     const est = e => e === "poco" ? "Queda poco" : "No hay";
     s.push({ t: op.guardado ? "Faltantes al cerrar" : "Faltantes", filas: f.map(x => [x.nombre, est(x.estado), { sub: x.lista === "insumo" ? "insumo" : "" }]),
@@ -337,7 +421,7 @@ function cieHistorialHtml(h) {
   const nom = { cerrado: "Cerrado", reabierto: "Reabierto", "cerrado de nuevo": "Cerrado de nuevo" };
   return `<details class="mas"><summary>Cambios de este cierre (${h.length})</summary><div class="cuerpo">
     <ul class="list">${h.slice().reverse().map(x => `<li><div class="ls"><b>${esc(nom[x.accion] || x.accion)}</b>
-      <small>${esc(x.por || "")} · ${lindo(diaDe(x.ts))} ${hora(x.ts)}${x.motivo ? " · " + esc(x.motivo) : ""}</small></div></li>`).join("")}</ul></div></details>`;
+      <small>${esc(cieNom(x.por))} · ${lindo(diaDe(x.ts))} ${hora(x.ts)}${x.motivo ? " · " + esc(x.motivo) : ""}</small></div></li>`).join("")}</ul></div></details>`;
 }
 
 /* ---------- pestañas ---------- */
@@ -347,19 +431,59 @@ function cieTabs(cual) {
 }
 
 /* ---------- pantalla: el día ---------- */
+// Orden pensado para cerrar rápido: lo que debería haber → cuánto hay (y la diferencia en vivo) → Cerrar el día
+// → lo que falta resolver (salidas, transferencias) → todo el resto dentro de "Ver el detalle".
+const cieTransfPend = d => delDia(V, d).filter(v => v.pago === "Transferencia" && !v.ok).sort((a, b) => a.ts - b.ts);
+function cieTransfPendHtml(d) {
+  const t = cieTransfPend(d); if (!t.length) return "";
+  return `<section class="card transf" aria-label="Transferencias esperando confirmación">
+    <b>Transferencias esperando (${t.length})</b>
+    <p class="hint sin-arriba">Fijate en Mercado Pago y tocá Ya llegó cuando la veas.</p>
+    <ul class="list">${t.map(v => `<li><div class="ls"><b class="tnum">${$$(v.total)}</b>
+      <small>${hora(v.ts)}${v.por ? " · cobró " + esc(cieNom(v.por)) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}</small></div>
+      <button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button></li>`).join("")}</ul></section>`;
+}
+function cieTransfOkHtml(d) {
+  const t = delDia(V, d).filter(v => v.pago === "Transferencia" && v.ok).sort((a, b) => b.ts - a.ts);
+  if (!t.length) return "";
+  return `<section class="cie-sec"><h2>Transferencias que llegaron</h2><ul class="list">${t.map(v => `
+    <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(cieNom(v.por)) : ""}${v.okPor ? " · confirmó " + esc(cieNom(v.okPor)) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
+      <span class="estado confirmado">Llegó</span></li>`).join("")}</ul></section>`;
+}
+// Quien está en este celular sigue de turno: se le ofrece marcar su salida (con la función de turnos si está).
+function cieMeVoyHtml(d) {
+  const f = d === HOY() && typeof miFichaje === "function" ? miFichaje() : null;
+  if (!f || !puedeVender()) return "";
+  return `<section class="card cie-mevoy"><b>¿Te vas ahora?</b>
+    <p class="hint sin-arriba">Seguís de turno desde las ${hora(f.entrada)}.</p>
+    <button class="btn" onclick="cieMeVoy()">Marcar mi salida</button></section>`;
+}
+function cieMeVoy() {
+  const f = typeof miFichaje === "function" && miFichaje(); if (!f) return;
+  if (typeof trnSeFue === "function") trnSeFue({ nombre: f.persona || quien }, f); else salir();
+}
+// Los de ese día que siguen trabajando ahora (no traban el cierre).
+const cieDeTurno = d => d === HOY() ? FI.filter(f => f.dia === d && !f.salida && Date.now() - f.entrada < 16 * 3600000) : [];
+
 function cieVistaDia() {
   if (!D) return "";
+  cieEntrando();
   const d = dia, hoy = HOY(), ci = cieCierre(d), est = cieEstado(ci);
-  const titulo = d === hoy ? "Cierre de hoy" : "Cierre del " + lindo(d);
+  const titulo = d === hoy ? "Cierre del día" : "Cierre del " + lindo(d);
   const abre = ajuste("abre", ""), cierra = ajuste("cierra", "");
   const nav = `<div class="cie-dia">
     <button onclick="moverDia(-1)" aria-label="Día anterior">‹</button>
     <b>${d === hoy ? "Hoy · " : ""}${lindo(d)}</b>
     <button onclick="moverDia(1)" aria-label="Día siguiente"${d >= hoy ? " disabled" : ""}>›</button></div>`;
   let h = `<h2>${esc(titulo)}</h2><div class="cie">${cieTabs("cerrar")}${nav}`;
-  if (!cieListo(d)) { cieAsegurar(d).then(() => pintar()); return h + `<p class="vacio">Trayendo ese día…</p></div>`; }
+  if (!cieListo(d)) {
+    if (cieFallo(d)) return h + cieErrorHtml("No se pudo traer ese día.", d) + `</div>`;
+    cieAsegurar(d).then(() => pintar());
+    return h + `<p class="vacio">Trayendo ese día…</p></div>`;
+  }
   if (esDueno()) ciePedirTarifas();
   const dueno = esDueno();
+  const detalle = (cuerpo, abierto) => `<details class="mas cie-detalle"${abierto ? " open" : ""}><summary>Ver el detalle</summary><div class="cuerpo">${cuerpo}</div></details>`;
 
   // Cerrado: se muestra lo guardado, no se recalcula.
   if (ci && est === "cerrado") {
@@ -371,17 +495,17 @@ function cieVistaDia() {
     const extraEf = ci.resumen ? suma(vs.filter(v => v.pago === "Efectivo"), "total") - (ci.resumen.efectivo || 0) : suma(desp.filter(v => v.pago === "Efectivo"), "total");
     h += `<div class="hero"><span class="lab">Diferencia</span>
       <div class="big tnum ${cieDifClase(ci.dif)}">${esc(cieDifTxt(ci.dif))}</div>
-      <span class="sub">Cerrado a las ${hora(ci.ts)}${ci.por ? " por " + esc(ci.por) : ""}${ci.historial && ci.historial.length > 1 ? " · cerrado de nuevo" : ""}</span></div>
+      <span class="sub">Cerrado a las ${hora(ci.ts)}${ci.por ? " por " + esc(cieNom(ci.por)) : ""}${ci.historial && ci.historial.length > 1 ? " · cerrado de nuevo" : ""}</span></div>
       ${extra > 0 ? `<p class="aviso"><span>Se cargaron ${$$(extra)} después del cierre${extraN > 0 ? ` (${extraN} venta${extraN > 1 ? "s" : ""}, ${$$(Math.max(0, extraEf))} en efectivo)` : ""}. No están en este cierre.${dueno ? " Si hay que sumarlas, reabrilo." : " Avisale al dueño."}</span></p>`
         : extra < 0 ? `<p class="aviso"><span>Se anularon ${$$(-extra)} en ventas después del cierre. El cierre las sigue contando.${dueno ? " Si hay que sacarlas, reabrilo." : " Avisale al dueño."}</span></p>` : ""}
       ${ci.nota ? `<p class="hint">Nota: ${esc(ci.nota)}</p>` : ""}
-      ${ci.resumen ? cieSeccionesHtml(cieSecciones(r, { dueno, guardado: true }))
+      <div class="cie-tareas">${cieMeVoyHtml(d)}${cieTransfPendHtml(d)}</div>
+      ${detalle((ci.resumen ? cieSeccionesHtml(cieSecciones(r, { dueno, guardado: true }))
         : `<ul class="list espacio"><li><span>Efectivo que esperaba la app</span><b class="tnum">${$$(ci.esperado)}</b></li>
            <li><span>Efectivo contado a mano</span><b class="tnum">${$$(ci.contado)}</b></li></ul>
-           <p class="hint">Este cierre se hizo con la versión anterior y no guardó el detalle.</p>
-           <details class="mas"><summary>Ver el detalle con lo cargado hoy</summary><div class="cuerpo">${cieSeccionesHtml(cieSecciones(r, { dueno }))}</div></details>`}
-      ${bloqueTransferencias()}${turnosViejos()}
-      ${cieHistorialHtml(ci.historial)}
+           <p class="hint">Este cierre se hizo con la versión anterior y no guardó el detalle. Abajo, lo cargado ese día.</p>
+           ${cieSeccionesHtml(cieSecciones(r, { dueno }))}`)
+        + turnosViejos() + cieHistorialHtml(ci.historial))}
       <div class="cie-acciones">
         <button class="btn ghost" onclick="cieImprimirDia('${d}')">Imprimir o guardar PDF</button>
         ${dueno ? `<button class="btn ghost" onclick="cieReabrir('c_${d}')">Reabrir el día</button>` : ""}
@@ -394,55 +518,63 @@ function cieVistaDia() {
     <button class="btn ghost" onclick="irHoy('cerrar')">Ir a hoy</button></div>`;
 
   const r = cieCalcular(d);
-  const olv = cieOlvidados(d);
+  const olv = cieOlvidados(d), deTurno = cieDeTurno(d);
   const reab = est === "reabierto" ? (ci.historial || []).filter(x => x.accion === "reabierto").slice(-1)[0] : null;
-  if (reab) h += `<p class="aviso"><span>Reabierto${reab.por ? " por " + esc(reab.por) : ""} el ${lindo(diaDe(reab.ts))} a las ${hora(reab.ts)}${reab.motivo ? ": " + esc(reab.motivo) : ""}. Antes había cerrado con ${esc(cieDifTxt(ci.dif || 0))}.</span></p>`;
+  if (reab) h += `<p class="aviso"><span>Reabierto${reab.por ? " por " + esc(cieNom(reab.por)) : ""} el ${lindo(diaDe(reab.ts))} a las ${hora(reab.ts)}${reab.motivo ? ": " + esc(reab.motivo) : ""}. Antes había cerrado con ${esc(cieDifTxt(ci.dif || 0))}.</span></p>`;
   if (D.pendientes) h += `<p class="aviso"><span>Este celular tiene ${D.pendientes} movimiento${D.pendientes > 1 ? "s" : ""} sin subir a la nube. Esperá a tener señal antes de cerrar.</span></p>`;
-  h += `<p class="hint sin-arriba">Una sola caja por día: la cierra quien esté al final, contando todo el efectivo.${abre && cierra ? ` El día va de las ${esc(abre)} a las ${esc(cierra)}: lo vendido después de medianoche cuenta para este día.` : ""}</p>`;
-  h += cieOlvidadosHtml(olv);
   h += `<div class="hero"><span class="lab">En la caja debería haber</span>
     <div class="big tnum">${$$(r.esperado)}</div>
     <span class="sub">Fondo fijo ${$$(r.fondo)} + efectivo ${$$(r.efectivo)} − salidas ${$$(r.salidasCaja)}</span></div>`;
-  if (d === hoy) h += `<button class="btn ghost" onclick="gastoRubro='Retiro';abrirHoja('gasto')">Sacar plata de la caja</button>`;
-  h += cieSeccionesHtml(cieSecciones(r, { dueno }));
-  h += bloqueTransferencias();
-  if (r.transfPendN) h += `<p class="aviso"><span>Hay ${r.transfPendN} transferencia${r.transfPendN > 1 ? "s" : ""} esperando confirmación. Revisalas antes de cerrar.</span></p>`;
-  h += turnosViejos();
-  if (ci && !dueno) return h + `<p class="vacio">El dueño reabrió este día. Lo vuelve a cerrar él.</p></div>`;
-  h += `<h2>Contar y cerrar</h2>
-  <label class="f" for="cie-contado">¿Cuánto contaste de verdad?</label>
-  <input id="cie-contado" type="text" inputmode="decimal" autocomplete="off" placeholder="Contá los billetes y escribilo" oninput="ciePintarDif()">
-  <div id="cie-dif" class="hint" aria-live="polite"></div>
-  <label class="f" for="cie-nota">Nota (opcional)</label>
-  <input id="cie-nota" maxlength="200" placeholder="Ej. faltó vuelto de la tarde">
-  ${olv.length ? `<p class="aviso"><span>Para cerrar, primero completá ${olv.length === 1 ? "la salida que falta" : "las " + olv.length + " salidas que faltan"} (arriba).</span></p>` : ""}
-  <button class="btn" id="cie-cerrar" onclick="cieCerrarDia()"${olv.length ? " disabled" : ""}>${ci ? "Volver a cerrar el día" : "Cerrar el día"}</button>
-  <p class="hint">Una vez cerrado, el día queda guardado con quién lo cerró y a qué hora, y no cambia aunque después se cargue algo.</p>
-  ${ci ? cieHistorialHtml(ci.historial) : ""}`;
-  return h + `</div>`;
+  const puedeCerrar = !(ci && !dueno);
+  if (puedeCerrar) h += `<section class="card cie-contar">
+    <label class="f" for="cie-contado">¿Cuánta plata hay en la caja?</label>
+    <input id="cie-contado" type="text" inputmode="decimal" autocomplete="off" placeholder="Contá los billetes y escribilo" oninput="ciePintarDif()">
+    <div id="cie-dif" class="hint" aria-live="polite"></div>
+    <div id="cie-nota-c" hidden><label class="f" for="cie-nota">Nota (opcional)</label>
+      <input id="cie-nota" maxlength="200" placeholder="Ej. faltó vuelto de la tarde"></div>
+  </section>
+  <div class="cie-barra">
+    ${olv.length ? `<p class="hint">Primero completá ${olv.length === 1 ? "la salida que falta" : "las " + olv.length + " salidas que faltan"}.</p>` : ""}
+    <button class="btn" id="cie-cerrar" onclick="cieCerrarDia()"${olv.length ? " disabled" : ""}>${ci ? "Volver a cerrar el día" : "Cerrar el día"}</button>
+  </div>`;
+  else h += `<p class="vacio">El dueño reabrió este día. Lo vuelve a cerrar él.</p>`;
+  const tareas = cieOlvidadosHtml(olv) + cieTransfPendHtml(d)
+    + (deTurno.length ? `<p class="hint">${esc(deTurno.map(f => cieNom(f.persona)).join(" y "))} ${deTurno.length > 1 ? "siguen" : "sigue"} de turno: no hace falta marcar su salida para cerrar.</p>` : "");
+  if (tareas) h += `<div class="cie-tareas"><h2>Para resolver</h2>${tareas}</div>`;
+  h += detalle(`<p class="hint sin-arriba">Una sola caja por día: la cierra quien esté al final, contando todo el efectivo.${abre && cierra ? ` El día va de las ${esc(abre)} a las ${esc(cierra)}: lo vendido después de medianoche cuenta para este día.` : ""}</p>
+    ${d === hoy ? `<button class="btn ghost cie-b" onclick="gastoRubro='Retiro';abrirHoja('gasto')">Sacar plata de la caja</button>` : ""}
+    ${cieSeccionesHtml(cieSecciones(r, { dueno }))}${cieTransfOkHtml(d)}${turnosViejos()}
+    <p class="hint">Una vez cerrado, el día queda guardado con quién lo cerró y a qué hora, y no cambia aunque después se cargue algo.</p>
+    ${ci ? cieHistorialHtml(ci.historial) : ""}`);
+  return h.replace('<div class="cie">', `<div class="cie${puedeCerrar ? " con-barra" : ""}">`) + `</div>`;
 }
 function ciePintarDif() {
-  const c = $("#cie-contado"), out = $("#cie-dif"); if (!c || !out) return;
-  if (c.value.trim() === "") { out.innerHTML = ""; return; }
+  const c = $("#cie-contado"), out = $("#cie-dif"), nc = $("#cie-nota-c"), nota = $("#cie-nota"); if (!c || !out) return;
+  if (c.value.trim() === "") { out.innerHTML = ""; if (nc && !(nota && nota.value)) nc.hidden = true; return; }
   const dif = cent(c.value) - efectivoEsperado(dia);
   out.innerHTML = dif === 0 ? `<b>Cuadra justo.</b>` : `<b class="${cieDifClase(dif)}">${esc(cieDifTxt(dif))}.</b> Anotá abajo por qué, si lo sabés.`;
+  if (nc) nc.hidden = dif === 0 && !(nota && nota.value);
 }
 
 /* ---------- salidas sin marcar ---------- */
+// Solo turnos viejos u olvidados. Los de hoy que siguen abiertos dentro de las 16 h son gente trabajando ahora
+// (muchas veces la misma persona que está cerrando): no traban el cierre.
 function cieOlvidados(d) {
   let l = null;
   if (typeof trnOlvidados === "function") { try { l = trnOlvidados(d); } catch (e) { console.error("cierre", e); } }
   if (!Array.isArray(l)) l = FI.filter(f => f.dia === d && !f.salida);
+  const ahora = Date.now(), hoy = HOY();
+  const trabajando = f => f.dia === hoy && ahora - f.entrada < 16 * 3600000;
   // Solo los de ese día, y mirando el dato en vivo (recién completado ya no cuenta).
-  return l.filter(f => f && f.dia === d).map(f => FI.find(x => x.id === f.id) || f).filter(f => !f.salida).sort((a, b) => a.entrada - b.entrada);
+  return l.filter(f => f && f.dia === d).map(f => FI.find(x => x.id === f.id) || f).filter(f => !f.salida && !trabajando(f)).sort((a, b) => a.entrada - b.entrada);
 }
 function cieOlvidadosHtml(olv) {
   cieOlv = olv.slice();
   if (!olv.length) return "";
   return `<section class="card cie-olv" aria-label="Salidas sin marcar"><b>Falta marcar ${olv.length === 1 ? "una salida" : olv.length + " salidas"}</b>
     <p class="hint sin-arriba">Escribí a qué hora se fue cada uno. Si no sabés, preguntale: no se cierra con horas inventadas.</p>
-    <ul class="list">${olv.map((f, i) => `<li><div class="ls"><b>${esc(f.persona || "Sin nombre")}</b><small>Entró ${lindo(diaDe(f.entrada))} a las ${hora(f.entrada)}</small></div>
-      <div class="cie-sal"><input type="time" id="cie-sal-${i}" aria-label="Hora de salida de ${esc(f.persona || "")}">
+    <ul class="list">${olv.map((f, i) => `<li><div class="ls"><b>${esc(cieNom(f.persona) || "Sin nombre")}</b><small>Entró ${lindo(diaDe(f.entrada))} a las ${hora(f.entrada)}</small></div>
+      <div class="cie-sal"><input type="time" id="cie-sal-${i}" aria-label="Hora de salida de ${esc(cieNom(f.persona))}">
         <button class="chip" onclick="cieAhora(${i})">Ahora</button>
         <button class="chip on" onclick="cieGuardarSalida(${i})">Guardar</button></div></li>`).join("")}</ul></section>`;
 }
@@ -464,7 +596,7 @@ async function cieGuardarSalida(i) {
   cieSoltar();
   try {
     await D.guardar("fichajes", id, { salida, salidaPor: quien, corregido: { por: quien, ts: Date.now() } });
-    notificar("Salida de " + (f.persona || "") + " a las " + hora(salida));
+    notificar("Salida de " + cieNom(f.persona) + " a las " + hora(salida));
     pintar();
   } catch (err) { fallo(err); }
 }
@@ -483,15 +615,14 @@ async function cieCerrarDia() {
   if (!cieListo(d)) { notificar("Esperá: todavía se están trayendo los datos del día"); return; }
   cieCerrando = true;
   try {
-    await cieTarifas();
+    // Las tarifas no se esperan: el cierre guarda horas, no sueldos.
     const r = cieCalcular(d), ahora = Date.now(), contado = cent(c.value), dif = contado - r.esperado;
     const hist = (ci && ci.historial || []).concat([{ accion: ci ? "cerrado de nuevo" : "cerrado", por: quien, ts: ahora }]);
     cieSoltar();
     await D.guardar("cierres", "c_" + d, { dia: d, ts: ahora, por: quien, esperado: r.esperado, contado, dif,
       nota: (nota ? nota.value.trim() : "").slice(0, 200), resumen: r, estado: "cerrado", historial: hist });
     notificar(dif === 0 ? "Día cerrado: cuadra." : "Día cerrado: " + cieDifTxt(dif).toLowerCase() + ".");
-    pintar();
-    if (typeof miFichaje === "function" && miFichaje() && puedeVender() && typeof salir === "function") aviso("¿Te vas ahora?", "Me voy", salir);
+    pintar();   // si quien cierra sigue de turno, la pantalla del día cerrado le ofrece "Marcar mi salida"
   } catch (e) { fallo(e); }
   cieCerrando = false;
 }
@@ -520,8 +651,14 @@ function cieVistaSemana() {
     <div class="cie-dia"><button onclick="cieMoverSemana(-7)" aria-label="Semana anterior">‹</button>
     <b>${esc(cieSemTxt(l))}</b>
     <button onclick="cieMoverSemana(7)" aria-label="Semana siguiente"${l >= actual ? " disabled" : ""}>›</button></div>`;
-  const desde = correrDia(l, -7);
-  if (!cieListo(desde)) { cieAsegurar(desde).then(() => pintar()); return h + `<p class="vacio">Trayendo las dos semanas…</p></div>`; }
+  cieEntrando();
+  const sd0 = cieSemanaDoc(l), yaCerrada = sd0 && cieEstado(sd0) === "cerrado" && sd0.resumen && sd0.anterior;
+  if (!yaCerrada && cieSemFaltan(l).length) {
+    const desde = correrDia(l, -7);
+    if ((cieHayTab() && cieSemError && !cieSemCarga) || (!cieHayTab() && cieFallo(desde))) return h + cieErrorHtml("No se pudo traer esa semana.", desde) + `</div>`;
+    cieCargarSemana(l).then(() => pintar(), () => pintar());
+    return h + `<p class="vacio">Trayendo la semana…</p></div>`;
+  }
   ciePedirTarifas();
   const sd = cieSemanaDoc(l), est = cieEstado(sd);
   let r, ant, guardado = false;
@@ -530,18 +667,18 @@ function cieVistaSemana() {
   const cmp = cieCompara(cieTotales(r), ant);
   if (guardado) h += `<div class="hero"><span class="lab">Semana cerrada</span>
       <div class="big tnum">${$$(r.ventas)}</div>
-      <span class="sub">vendido · cerrada el ${lindo(diaDe(sd.ts))} a las ${hora(sd.ts)}${sd.por ? " por " + esc(sd.por) : ""}</span></div>`;
+      <span class="sub">vendido · cerrada el ${lindo(diaDe(sd.ts))} a las ${hora(sd.ts)}${sd.por ? " por " + esc(cieNom(sd.por)) : ""}</span></div>`;
   else h += `<div class="hero"><span class="lab">${fin >= hoy ? "Semana en curso" : "Semana sin cerrar"}</span>
       <div class="big tnum">${$$(r.ventas)}</div><span class="sub">vendido en ${r.dias.length} día${r.dias.length === 1 ? "" : "s"}</span></div>`;
   if (est === "reabierto") { const x = (sd.historial || []).filter(y => y.accion === "reabierto").slice(-1)[0];
     if (x) h += `<p class="aviso"><span>Reabierta el ${lindo(diaDe(x.ts))}${x.motivo ? ": " + esc(x.motivo) : ""}.</span></p>`; }
   h += `<section class="cie-sec"><h2>Contra la semana anterior (${esc(cieSemTxt(correrDia(l, -7)))})</h2>
-    <ul class="list">${cmp.map(x => `<li><div class="ls"><b>${esc(x.t)}</b><small>antes ${esc(x.antes)}</small></div>
-      <div class="r"><b class="tnum">${esc(x.ahora)}</b><small>${esc(x.txt)}</small></div></li>`).join("")}</ul></section>`;
+    ${cieSinAnterior(ant) ? `<p class="vacio">Sin datos de la semana anterior.</p>` : `<ul class="list">${cmp.map(x => `<li><div class="ls"><b>${esc(x.t)}</b><small>antes ${esc(x.antes)}</small></div>
+      <div class="r"><b class="tnum">${esc(x.ahora)}</b><small>${esc(x.txt)}</small></div></li>`).join("")}</ul>`}</section>`;
   h += cieSeccionesHtml(cieSecciones(r, { semana: true, dueno: true, guardado }));
   h += `<section class="cie-sec"><h2>Día por día</h2><div class="scroll"><table>
     <tr><th>Día</th><th class="n">Ventas</th><th class="n">Efectivo</th><th class="n">Transf.</th><th class="n">Caja</th></tr>
-    ${r.dias.map(f => `<tr class="tocable" onclick="elegirDia('${f.dia}');ir('cerrar')"><td>${lindo(f.dia)}</td><td class="n tnum">${$$(f.ventas)}</td>
+    ${r.dias.map(f => `<tr class="tocable" onclick="elegirDia('${f.dia}');ir('cerrar')"><td>${cieDiaC(f.dia)}</td><td class="n tnum">${$$(f.ventas)}</td>
       <td class="n tnum">${$$(f.efectivo)}</td><td class="n tnum">${$$(f.transferencia)}</td>
       <td class="n">${f.dif !== null ? esc(cieDifTxt(f.dif)) : esc(f.estado)}</td></tr>`).join("")}
   </table></div></section>`;
@@ -557,7 +694,7 @@ function cieVistaSemana() {
 function cieMoverSemana(n) {
   const l = correrDia(cieLunes || lunesDe(HOY()), n);
   if (l > lunesDe(HOY())) return;
-  cieLunes = l; pintar();
+  cieLunes = l; cieSemError = 0; pintar();
 }
 async function cieCerrarSemana(l) {
   if (!esDueno() || cieCerrando) return;
@@ -566,7 +703,8 @@ async function cieCerrarSemana(l) {
   if (sd && cieEstado(sd) === "cerrado") { notificar("Esta semana ya está cerrada"); return; }
   cieCerrando = true;
   try {
-    await cieAsegurar(correrDia(l, -7));
+    await cieCargarSemana(l);
+    if (cieSemFaltan(l).length) { notificar("Todavía no se pudo traer la semana. Revisá la conexión."); cieCerrando = false; return; }
     const r = cieCalcularSemana(l), ant = cieTotales(cieCalcularSemana(correrDia(l, -7))), ahora = Date.now();
     const hist = (sd && sd.historial || []).concat([{ accion: sd ? "cerrado de nuevo" : "cerrado", por: quien, ts: ahora }]);
     await D.guardar("cierres", "s_" + l, { tipo: "semana", dia: l, desde: l, hasta: cieFin(l), ts: ahora, por: quien,
@@ -606,8 +744,8 @@ function cieVistaHist() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(x.dia || "")) return "";
     const ir2 = esS ? `cieLunes='${x.dia}';ir('cierresem')` : `elegirDia('${x.dia}');ir('cerrar')`;
     return `<li class="tocable" role="button" tabindex="0" onclick="${ir2}" onkeydown="if(event.key==='Enter'){${ir2}}">
-      <div class="ls"><b>${esS ? "Semana " + esc(cieSemTxt(x.dia)) : lindo(x.dia)}${est !== "cerrado" ? `<span class="cie-estado">${esc(est)}</span>` : ""}</b>
-      <small>${x.por ? "cerró " + esc(x.por) + " · " : ""}${x.ts ? lindo(diaDe(x.ts)) + " " + hora(x.ts) : ""}${esS && x.resumen ? " · vendido " + $$(x.resumen.ventas) : x.resumen ? " · vendido " + $$(x.resumen.ventas) : ""}</small></div>
+      <div class="ls"><b>${esS ? "Semana " + esc(cieSemTxtA(x.dia)) : esc(cieFechaA(x.dia))}${est !== "cerrado" ? `<span class="estado pendiente">${est === "reabierto" ? "Reabierto" : esc(est)}</span>` : ""}</b>
+      <small>${x.por ? "cerró " + esc(cieNom(x.por)) + " · " : ""}${x.ts ? lindo(diaDe(x.ts)) + " " + hora(x.ts) : ""}${esS && x.resumen ? " · vendido " + $$(x.resumen.ventas) : x.resumen ? " · vendido " + $$(x.resumen.ventas) : ""}</small></div>
       <b class="tnum r ${dif !== null ? cieDifClase(dif) : ""}">${dif !== null ? esc(cieDifTxt(dif)) : "—"}</b></li>`; }).join("")}</ul>`
     : `<p class="vacio">No hay cierres entre esas fechas.</p>`}
   <div class="cie-acciones">
@@ -631,8 +769,8 @@ function cieCsv(lista) {
   lista.forEach(x => {
     const esS = String(x.id).startsWith("s_"), r = x.resumen || {};
     const dif = typeof x.dif === "number" ? x.dif : null;
-    filas.push([esS ? "Semana" : "Día", x.dia, esS ? cieFin(x.dia) : x.dia, cieEstado(x), x.por || "",
-      x.ts ? diaDe(x.ts) + " " + hora(x.ts) : "",
+    filas.push([esS ? "Semana" : "Día", cieDMA(x.dia), cieDMA(esS ? cieFin(x.dia) : x.dia), cieEstado(x), cieNom(x.por),
+      x.ts ? cieDMA(diaDe(x.ts)) + " " + hora(x.ts) : "",
       x.resumen ? cieNum(r.ventas) : "", x.resumen ? cieNum(r.efectivo) : "", x.resumen ? cieNum(r.transferencia) : "", x.resumen ? cieNum(r.otrosMedios) : "",
       x.resumen ? cieNum(r.proveedores) : "", x.resumen ? cieNum(r.otrosGastos) : "", x.resumen ? cieNum(r.retiros) : "",
       esS ? "" : cieNum(x.esperado), esS ? "" : cieNum(x.contado), dif !== null ? cieNum(dif) : "",
@@ -661,7 +799,7 @@ function cieImprimir(titulo, sub, cuerpo) {
   let p = document.getElementById("cie-print");
   if (!p) { p = document.createElement("div"); p.id = "cie-print"; document.body.appendChild(p); }
   p.innerHTML = `<h1>FRIGO · ${esc(titulo)}</h1><p class="sub">${esc(sub)}</p>${cuerpo}
-    <p class="pie">Control interno de la heladería. No reemplaza a tu contador. Impreso el ${lindo(diaDe(Date.now()))} a las ${hora(Date.now())}.</p>`;
+    <p class="pie">Control interno de la heladería. No reemplaza a tu contador. Impreso el ${cieDMA(diaDe(Date.now()))} a las ${hora(Date.now())}.</p>`;
   document.documentElement.classList.add("cie-imp");
   const fin = () => { document.documentElement.classList.remove("cie-imp"); window.removeEventListener("afterprint", fin); };
   window.addEventListener("afterprint", fin);
@@ -669,28 +807,28 @@ function cieImprimir(titulo, sub, cuerpo) {
 }
 function cieImprimirDia(d) {
   const ci = cieCierre(d), r = cieDelDia(d), est = cieEstado(ci);
-  cieImprimir("Cierre del " + lindo(d) + " " + d.slice(0, 4),
-    ci && est === "cerrado" ? "Cerrado a las " + hora(ci.ts) + (ci.por ? " por " + ci.por : "") + (ci.nota ? " · Nota: " + ci.nota : "") : "Todavía sin cerrar",
-    cieSeccionesPrint(cieSecciones(r, { dueno: esDueno(), guardado: !!r.guardado })));
+  cieImprimir("Cierre del " + cieFechaA(d),
+    ci && est === "cerrado" ? "Cerrado a las " + hora(ci.ts) + (ci.por ? " por " + cieNom(ci.por) : "") + (ci.nota ? " · Nota: " + ci.nota : "") : "Todavía sin cerrar",
+    cieSeccionesPrint(cieSecciones(r, { dueno: esDueno(), guardado: !!r.guardado, imprimir: true })));
 }
 function cieImprimirSemana(l) {
   const sd = cieSemanaDoc(l), g = sd && cieEstado(sd) === "cerrado" && sd.resumen;
   const r = g ? sd.resumen : cieCalcularSemana(l), ant = g && sd.anterior ? sd.anterior : cieTotales(cieCalcularSemana(correrDia(l, -7)));
   const cmp = cieCompara(cieTotales(r), ant);
-  cieImprimir("Semana " + cieSemTxt(l), g ? "Cerrada el " + lindo(diaDe(sd.ts)) + " a las " + hora(sd.ts) + (sd.por ? " por " + sd.por : "") : "Sin cerrar",
-    `<h2>Contra la semana anterior</h2><table><tr><th></th><th class="n">Esta semana</th><th class="n">Anterior</th><th class="n">Cambio</th></tr>
-      ${cmp.map(x => `<tr><td>${esc(x.t)}</td><td class="n">${esc(x.ahora)}</td><td class="n">${esc(x.antes)}</td><td class="n">${esc(x.txt)}</td></tr>`).join("")}</table>`
+  cieImprimir("Semana " + cieSemTxtA(l), g ? "Cerrada el " + cieDMA(diaDe(sd.ts)) + " a las " + hora(sd.ts) + (sd.por ? " por " + cieNom(sd.por) : "") : "Sin cerrar",
+    `<h2>Contra la semana anterior</h2>` + (cieSinAnterior(ant) ? `<p>Sin datos de la semana anterior.</p>` : `<table><tr><th></th><th class="n">Esta semana</th><th class="n">Anterior</th><th class="n">Cambio</th></tr>
+      ${cmp.map(x => `<tr><td>${esc(x.t)}</td><td class="n">${esc(x.ahora)}</td><td class="n">${esc(x.antes)}</td><td class="n">${esc(x.txt)}</td></tr>`).join("")}</table>`)
     + cieSeccionesPrint(cieSecciones(r, { semana: true, dueno: esDueno(), guardado: !!g }))
     + `<h2>Día por día</h2><table><tr><th>Día</th><th class="n">Ventas</th><th class="n">Efectivo</th><th class="n">Transferencia</th><th class="n">Caja</th></tr>
-      ${r.dias.map(f => `<tr><td>${lindo(f.dia)}</td><td class="n">${$$(f.ventas)}</td><td class="n">${$$(f.efectivo)}</td><td class="n">${$$(f.transferencia)}</td>
+      ${r.dias.map(f => `<tr><td>${cieFechaA(f.dia)}</td><td class="n">${$$(f.ventas)}</td><td class="n">${$$(f.efectivo)}</td><td class="n">${$$(f.transferencia)}</td>
         <td class="n">${f.dif !== null ? esc(cieDifTxt(f.dif)) : esc(f.estado)}</td></tr>`).join("")}</table>`);
 }
 function cieImprimirHist() {
   const desde = cieHistDesde || correrDia(HOY(), -30), hasta = cieHistHasta || HOY(), l = cieListaHist();
-  cieImprimir("Historial de cierres", "Del " + lindo(desde) + " al " + lindo(hasta),
+  cieImprimir("Historial de cierres", "Del " + cieDMA(desde) + " al " + cieDMA(hasta),
     `<table><tr><th>Cierre</th><th>Cerró</th><th>Estado</th><th class="n">Ventas</th><th class="n">Debería haber</th><th class="n">Contado</th><th class="n">Caja</th></tr>
     ${l.map(x => { const esS = String(x.id).startsWith("s_"), dif = typeof x.dif === "number" ? x.dif : null;
-      return `<tr><td>${esS ? "Semana " + esc(cieSemTxt(x.dia)) : lindo(x.dia)}</td><td>${esc(x.por || "")}${x.ts ? " · " + hora(x.ts) : ""}</td><td>${esc(cieEstado(x))}</td>
+      return `<tr><td>${esS ? "Semana " + esc(cieSemTxtA(x.dia)) : esc(cieFechaA(x.dia))}</td><td>${esc(cieNom(x.por))}${x.ts ? " · " + hora(x.ts) : ""}</td><td>${esc(cieEstado(x))}</td>
         <td class="n">${x.resumen ? $$(x.resumen.ventas) : "—"}</td><td class="n">${esS ? "—" : $$(x.esperado)}</td><td class="n">${esS ? "—" : $$(x.contado)}</td>
         <td class="n">${dif !== null ? esc(cieDifTxt(dif)) : "—"}</td></tr>`; }).join("")}</table>`);
 }

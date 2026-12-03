@@ -47,7 +47,7 @@
 :root{
   /* color: papel cálido */
   --bg:#f6f3ee; --bg2:#efebe4; --surf:#fffdf9; --surf2:#f0ece5; --hoja:#f9f7f3;
-  --line:#e7e1d7; --line2:#d9d1c4; --ctl:#958d80;          /* ctl: borde de campos (3:1) */
+  --line:#e7e1d7; --line2:#d9d1c4; --ctl:#8a8275;          /* ctl: borde de campos y controles (≥ 3:1 sobre bg, bg2, surf e info-bg) */
   --ink:#2d2b27; --mute:#635e55; --faint:#6f695f;
   --acc:#47695a; --acc-hov:#3d5c4e; --acc-ink:#ffffff; --acc-soft:#e4ece6;
   --marca:#4d6b86;                                          /* azul Frigo apagado: solo detalles mínimos */
@@ -233,8 +233,10 @@ a.chip{text-decoration:none;color:var(--ink)}
 .seg{display:flex;gap:var(--s2)}
 .seg .chip{flex:1;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl);border-radius:var(--r1);min-height:var(--toque);padding:8px 6px;text-align:center;color:var(--ink);white-space:normal;line-height:1.25}
 .seg .chip:hover:not(.on){box-shadow:inset 0 0 0 1.5px var(--ink)}
-.seg .chip.on{background:var(--acc);color:var(--acc-ink);box-shadow:none}
-.seg .chip.on:before{content:"✓";font-weight:var(--peso-f)}
+/* elegido: fondo suave, borde grueso y ✓ (no compite con el botón principal, que es el único lleno) */
+.seg .chip.on{background:var(--acc-soft);color:var(--ink);box-shadow:inset 0 0 0 2px var(--acc)}
+.seg .chip.on:hover{box-shadow:inset 0 0 0 2px var(--acc)}
+.seg .chip.on:before{content:"✓";font-weight:var(--peso-f);color:var(--acc)}
 /* botón principal y secundario */
 .btn{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;background:var(--acc);color:var(--acc-ink);border:0;border-radius:var(--r1);min-height:56px;padding:14px 20px;font-weight:var(--peso-m);font-size:17px;margin-top:var(--s3);box-shadow:0 1px 2px rgba(40,60,50,.18)}
 .btn:hover:not([disabled]){background:var(--acc-hov)}
@@ -434,7 +436,7 @@ h3.tit{font-size:var(--t-l);font-weight:var(--peso-f);margin:var(--s1) 0 var(--s
 .flecha{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:var(--surf);box-shadow:inset 0 0 0 1px var(--ctl);color:var(--ink);font:400 26px/1 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:0 0 3px}
 .flecha:hover:not([disabled]){background:var(--surf2)}
 .flecha[disabled]{opacity:.35;cursor:default}
-.dia .flecha:first-child{order:0}.dia span{order:1}.dia .flecha:last-child{order:2}
+.dia .flecha:first-child{order:0}.dia span{order:1}.dia .flecha:last-child{order:2}.dia .fecha-cal{order:3}
 .fila-accion{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);width:100%;text-align:left;border:0;color:inherit;font:inherit;margin-top:var(--s3)}
 button.fila-accion,.fila-accion[onclick]{cursor:pointer}
 button.card.fila-accion:hover{box-shadow:var(--sombra2),inset 0 0 0 1px var(--line2)}
@@ -523,7 +525,8 @@ textarea{min-height:120px;line-height:1.45}
 /* ---------- Inicio: un solo foco ----------
    Celular: lo vendido y la caja arriba, después los avisos, las transferencias y el turno.
    Tablet y ancho: zonas fijas → [día | caja] / [avisos a lo ancho] / [turno | transferencias]. */
-.hoy{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);grid-template-areas:"dia" "caja" "avisos" "transf" "turno"}
+/* las zonas vacías no se dibujan: vHoy arma --zonas-m (celular) y --zonas-a (tablet y ancho) solo con las que hay */
+.hoy{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);grid-template-areas:var(--zonas-m)}
 .hoy>*,.hoy>section.card,.hoy>.card+.card{margin:0;min-width:0}
 .hoy>.z-dia{grid-area:dia}.hoy>.z-caja{grid-area:caja}.hoy>.z-avisos{grid-area:avisos}.hoy>.z-transf{grid-area:transf}.hoy>.z-turno{grid-area:turno}
 .hoy>.z-detalle{grid-column:1/-1}
@@ -546,9 +549,7 @@ textarea{min-height:120px;line-height:1.45}
 .z-avisos .urgente{margin:0}
 .z-detalle details.mas{margin-top:var(--s2)}
 @media (min-width:600px){
-  .hoy{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"dia caja" "avisos avisos" "turno transf";gap:var(--s4)}
-  .hoy.sin-transf{grid-template-areas:"dia caja" "avisos avisos" "turno turno"}
-  .hoy.sin-turno{grid-template-areas:"dia caja" "avisos avisos" "transf transf"}
+  .hoy{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:var(--zonas-a);gap:var(--s4)}
 }
 /* transferencias: pendiente = botón "Ya llegó"; confirmada = etiqueta "Llegó" */
 .card.transf .estado{margin-bottom:2px}
@@ -649,6 +650,7 @@ textarea{min-height:120px;line-height:1.45}
   #app>.btn:not(.ghost){max-width:420px}
   #pinM{display:none!important}
   body.escribiendo nav{display:flex}
+  .cobro-ped{max-width:560px}
 }
 @media (min-width:1280px){
   :root{--nav-w:264px}
@@ -1264,7 +1266,7 @@ function vHoy() {
       ${hoyEs && puedeVender() ? `<button class="btn" onclick="abrirHoja('venta')">Vender</button>` : ""}</section>`;
   const zCaja = ci ? `<button class="card z-caja" onclick="ir('cerrar')">
       <span class="lab">Caja del día</span>
-      <b class="monto tnum ${ci.dif < 0 ? "neg" : ""}">${ci.dif === 0 ? "Cuadró" : signo(ci.dif)}</b>
+      <b class="monto tnum ${ci.dif < 0 ? "neg" : ""}">${ci.dif === 0 ? "Cuadró" : (ci.dif < 0 ? "Faltan " : "Sobran ") + $$(Math.abs(ci.dif))}</b>
       <span class="pie-caja"><span>${ci.nota ? esc(ci.nota) : "Cerrada a las " + hora(ci.ts)}</span><span class="ir">Ver ›</span></span></button>`
     : `<button class="card z-caja" onclick="ir('cerrar')">
       <span class="lab">Debería haber en caja</span>
@@ -1286,15 +1288,19 @@ function vHoy() {
   const otros = MODS.filter(m => m.hoy && !["stock", "turno"].includes(m.nombre)).map(m => hoyDe(m.nombre)).join("");
   const zTurno = ((conTurno ? hoyDe("turno") : tarjetaFichaje()) + otros + tarjetaViaje() + (hoyEs && puedeVender() ? tarjetaTurno() : "")).trim();
   const zTransf = (hoyEs ? tarjetaTransferencias() : "").trim();
+  // Zonas fijas: [día | caja] / [avisos a lo ancho] / [turno | transferencias]. Solo las que tienen algo.
+  const zonasM = ["dia", "caja", zAvisos && "avisos", zTransf && "transf", zTurno && "turno"].filter(Boolean).map(z => `'${z}'`).join(" ");
+  const zonasA = ["'dia caja'", zAvisos && "'avisos avisos'",
+    zTurno && zTransf ? "'turno transf'" : zTurno ? "'turno turno'" : zTransf ? "'transf transf'" : ""].filter(Boolean).join(" ");
 
   return `<div class="tit-accion"><h2>${hoyEs ? "Hoy" : lindo(dia)}</h2>
     <div class="flechas"><button class="flecha" onclick="moverDia(-1)" aria-label="Día anterior">‹</button>
       <button class="flecha" onclick="moverDia(1)" ${hoyEs ? "disabled" : ""} aria-label="Día siguiente">›</button></div></div>
-  <div class="hoy${zTransf ? "" : " sin-transf"}${zTurno ? "" : " sin-turno"}">
+  <div class="hoy" style="--zonas-m:${zonasM};--zonas-a:${zonasA}">
     ${zDia}${zCaja}
-    <div class="z-avisos">${zAvisos}</div>
-    <div class="z-transf">${zTransf}</div>
-    <div class="z-turno">${zTurno}</div>
+    ${zAvisos ? `<div class="z-avisos">${zAvisos}</div>` : ""}
+    ${zTransf ? `<div class="z-transf">${zTransf}</div>` : ""}
+    ${zTurno ? `<div class="z-turno">${zTurno}</div>` : ""}
     ${r.v.length || verGanancia() ? `<div class="z-detalle"><details class="mas">
     <summary>Ver detalle del día</summary>
     <div class="cuerpo">
@@ -1647,7 +1653,7 @@ function vMov() {
 // Un toque: "Hay" o "Sin stock". Quien vende solo puede tocar el campo baldes (así lo piden las reglas).
 function marcarStock(i, hay) {
   if (!puedeVender()) return;
-  const datos = esDueno() || !cargado(i) ? { nombre: MENU[i], baldes: hay ? 1 : 0, ord: i, activo: true } : { baldes: hay ? 1 : 0 };
+  const datos = esDueno() || !cargado(i) ? { nombre: MENU[i], baldes: hay ? 1 : 0, poco: false, ord: i, activo: true } : { baldes: hay ? 1 : 0, poco: false };
   ultimoMio = { id: "s" + i, t: Date.now() };
   D.guardar("sabores", "s" + i, datos).then(() => {
     notificar(MENU[i] + (hay ? ": hay de nuevo" : ": sin stock"), "Deshacer", () => marcarStock(i, !hay));
@@ -2293,7 +2299,8 @@ function masPedidos() {
   return Object.entries(n).filter(([g]) => MENU.includes(g) && !ag.includes(g)).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([g]) => [g, MENU.indexOf(g)]);
 }
 // "Poco": el sabor tiene medio balde marcado en Stock (0.5). Se avisa con una etiqueta chica.
-const pocoStock = i => cargado(i) && baldes(i) > NADA && baldes(i) < 1;
+// "Poco" se marca a mano en Stock (campo poco); un número de baldes viejo (0,3) no alcanza para decir "poco".
+const pocoStock = i => { const x = S.find(s => s.id === "s" + i); return cargado(i) && baldes(i) > NADA && !!(x && x.poco); };
 function tocarSabor(i) {
   const s = MENU[i], k = elegidos.indexOf(s);
   if (k < 0 && agotados().includes(s)) notificar(s + " figura sin stock. Si hay, marcalo en Stock.");

@@ -170,15 +170,18 @@ function tabRango() {
   if (desde > hasta) [desde, hasta] = [hasta, desde];
   const n = tabDias(desde, hasta).length;
   if (!antDesde) { antHasta = correrDia(desde, -1); antDesde = correrDia(desde, -n); }
-  if (!ant) ant = n === 1 ? lindo(antDesde) : "los " + n + " días anteriores";
-  const antTxt = antDesde === antHasta ? lindo(antDesde) : lindo(antDesde) + " al " + lindo(antHasta);
+  const antTxt = antDesde === antHasta ? lindo(antDesde) : "del " + lindo(antDesde) + " al " + lindo(antHasta);
+  if (!ant) ant = antTxt;
   return { desde, hasta, n, antDesde, antHasta, nombre, ant, antTxt };
 }
 // Lo que necesitan las tarjetas fijas (hoy, ayer, semana, mes) y el período elegido con su anterior.
 function tabNecesita() {
   const r = tabRango(), hoy = HOY();
   const fijo = [lunesDe(hoy), hoy.slice(0, 8) + "01", correrDia(hoy, -1)].sort()[0];
-  return [[fijo, hoy], [r.desde, r.hasta], [r.antDesde, r.antHasta]];
+  // Tramos pegados o encimados se juntan: una consulta en vez de dos.
+  const t = [[fijo, hoy], [r.desde, r.hasta], [r.antDesde, r.antHasta]].sort((a, b) => a[0] < b[0] ? -1 : 1), u = [];
+  t.forEach(([a, b]) => { const x = u[u.length - 1]; if (x && a <= correrDia(x[1], 1)) { if (b > x[1]) x[1] = b; } else u.push([a, b]); });
+  return u;
 }
 function tabTraerTodo() {
   if (tabCarga) return tabCarga;
@@ -186,7 +189,8 @@ function tabTraerTodo() {
   tabCarga = (async () => { for (const [a, b] of tabNecesita()) await tabCargarPeriodo(a, b); })()
     .catch(e => {
       if (e && e.tanda) { tabTanda = e.tanda; return; }
-      console.error("tablero", e); tabError = "Sin señal: no se pudieron traer los días anteriores. Revisá la conexión.";
+      (/señal/i.test(String(e && e.message)) ? console.warn : console.error)("tablero", e);
+      tabError = "Sin señal: no se pudieron traer los días anteriores. Revisá la conexión.";
     })
     .finally(() => { tabCarga = null; if (vista === "tablero") pintar(); });
   return tabCarga;
@@ -533,7 +537,7 @@ function tabVista() {
     ${tabPer.tipo === "rango" ? `<div class="tab-rango tab-noimp"><label>Desde<input type="date" id="tab-desde" class="mini" max="${HOY()}" value="${esc(r.desde)}"></label>
       <label>Hasta<input type="date" id="tab-hasta" class="mini" max="${HOY()}" value="${esc(r.hasta)}"></label>
       <button class="chip on" onclick="tabVerRango()">Ver</button></div>` : ""}
-    <p class="hint">${esc(r.nombre)}: ${r.n === 1 ? esc(lindo(r.desde)) : esc(lindo(r.desde)) + " al " + esc(lindo(r.hasta))} (${r.n} día${r.n > 1 ? "s" : ""}). Se compara con ${esc(r.ant)}${r.ant === r.antTxt ? "" : " (" + esc(r.antTxt) + ")"}.</p>`;
+    <p class="hint">${esc(r.nombre)}: ${r.n === 1 ? esc(lindo(r.desde)) : "del " + esc(lindo(r.desde)) + " al " + esc(lindo(r.hasta))} (${r.n} día${r.n > 1 ? "s" : ""}). Se compara con ${esc(r.ant)}${r.ant === r.antTxt ? "" : " (" + esc(r.antTxt) + ")"}.</p>`;
   const faltan = tabNecesita().some(([a, b]) => tabFaltan(a, b).length);
   if (faltan) {
     if (tabError) return cab + `<p class="vacio">${esc(tabError)}</p><button class="btn ghost tab-otra" onclick="tabError='';tabTraerTodo()">Probar de nuevo</button></div>`;

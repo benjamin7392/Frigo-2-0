@@ -24,7 +24,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] (h) Ganancia apagada — núcleo
 
 ## Etapa 2
-- [ ] Cierre diario y semanal — `m-cierre.js` — 8306 (adelantado: corre en paralelo, usa las funciones de los otros frentes si existen)
+- [x] Cierre diario y semanal — `m-cierre.js` — 8306 (58/58 pruebas) (adelantado: corre en paralelo, usa las funciones de los otros frentes si existen)
 
 ## Etapa 3
 - [ ] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte
@@ -41,3 +41,5 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [ ] Sacar vCompras/textoCompra/sugerencias/cambiarCompra sin uso (opcional).
 - [ ] anular() e importar(): tabOlvidarDia(dia) para días viejos (resumen desactualizado).
 - [ ] destino ventas: venta nueva de un día viejo (subida tarde sin señal) → tabOlvidarDia.
+- [ ] cierreDe(): ignorar reabiertos y cierres semanales s_ (pedido de cierre).
+- [x] reglas fichajes: personal puede guardar `corregido` al completar una salida olvidada.

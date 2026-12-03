@@ -291,7 +291,7 @@ function cieSecciones(r, op) {
   } else {
     s.push({ t: "Caja de la semana", filas: [
       ["Días cerrados", (r.diasCerrados || 0) + " de " + (r.dias || []).length],
-      ["Diferencias de caja sumadas", cieDifTxt(r.difTotal || 0), { tot: true, cls: cieDifClase(r.difTotal || 0) }],
+      ["Diferencia total", r.diasCerrados ? cieDifTxt(r.difTotal || 0) : "Sin días cerrados", { tot: true, cls: cieDifClase(r.difTotal || 0), sub: r.diasCerrados ? "suma de los días cerrados" : "" }],
     ], notas: (r.diasSinCerrar || []).length ? ["Sin cerrar: " + r.diasSinCerrar.map(lindo).join(", ") + "."] : [] });
   }
 

@@ -72,7 +72,7 @@ service cloud.firestore {
       allow create: if dueno() || (personal() && request.resource.data.persona is string
         && request.resource.data.salida == null && noFutura(request.resource.data.entrada));
       allow update: if dueno()
-        || (personal() && resource.data.salida == null && cambia(['salida', 'salidaPor'])
+        || (personal() && resource.data.salida == null && cambia(['salida', 'salidaPor', 'corregido'])
             && noFutura(request.resource.data.salida))
         || (personal() && resource.data.salida is number && request.time.toMillis() - resource.data.salida < 600000
             && cambia(['salida', 'salidaPor']) && request.resource.data.salida == null);

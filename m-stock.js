@@ -375,8 +375,8 @@ function stkCss() {
 .stk-est.e-no{color:var(--bad)}.stk-est.e-poco{color:var(--warn)}
 .stk3{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .stk-b{min-height:48px;border:0;border-radius:var(--r1);background:var(--surf2);color:var(--ink);font:inherit;font-size:var(--t-m);font-weight:500;padding:0 6px;cursor:pointer}
-.stk-b.on{color:#fff}
-.stk-b.b-hay.on{background:var(--ok)}.stk-b.b-poco.on{background:var(--warn);color:#0b2350}.stk-b.b-no.on{background:var(--bad)}
+.stk-b.on{font-weight:700}
+.stk-b.b-hay.on{background:var(--ok-bg);color:var(--ok-t);border-color:var(--ok)}.stk-b.b-poco.on{background:var(--warn-bg);color:var(--warn-t);border-color:var(--warn)}.stk-b.b-no.on{background:var(--bad-bg);color:var(--bad-t);border-color:var(--bad)}
 .stk-b:active{transform:scale(.97)}
 .stk-borrar{width:auto;margin:0;min-height:48px;flex:none}
 .stk-nota{color:var(--mute)}

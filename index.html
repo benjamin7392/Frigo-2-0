@@ -922,7 +922,8 @@ const efectivoEsperado = d => {
   const { v } = resumen(d);
   return (+ajuste("fondo", 0)) + suma(v.filter(x => x.pago === "Efectivo"), "total") - salidasDeCaja(d);
 };
-const cierreDe = d => C.find(x => x.id === "c_" + d) || C.find(x => x.dia === d && x.tipo !== "turno");
+// El cierre vigente del día: no cuenta uno reabierto ni el cierre semanal (s_<lunes>).
+const cierreDe = d => { const c = C.find(x => x.id === "c_" + d) || C.find(x => x.dia === d && x.tipo !== "turno" && x.tipo !== "semana"); return c && c.estado !== "reabierto" ? c : null; };
 
 /* ---------- Cierre por turno ----------
    La plata queda en la caja para el que sigue. Se cuenta la caja entera y se compara con lo
@@ -1059,14 +1060,14 @@ const horasEntre = (persona, desde) => FI.filter(f => f.persona === persona && f
 async function fichar() {
   if (miFichaje()) return;
   try {
-    await D.guardar("fichajes", D.nuevoId(), { dia: HOY(), persona: quien, correo: (yo && yo.email) || "", entrada: Date.now(), salida: null });
+    await D.guardar("fichajes", D.nuevoId(), { dia: HOY(), persona: quien, correo: (yo && yo.email) || "", entrada: Date.now(), salida: null, por: quien });
     notificar("Llegada marcada a las " + hora(Date.now()));
   } catch (e) { fallo(e); }
 }
 async function salir() {
   const f = miFichaje(); if (!f) return;
   try {
-    await D.guardar("fichajes", f.id, { salida: Date.now() });
+    await D.guardar("fichajes", f.id, { salida: Date.now(), salidaPor: quien });
     notificar("Salida marcada. Trabajaste " + reloj(Date.now() - f.entrada) + ".");
   } catch (e) { fallo(e); }
 }
@@ -1138,8 +1139,8 @@ function vHoy() {
       <button class="flecha" onclick="moverDia(1)" ${hoyEs ? "disabled" : ""} aria-label="Día siguiente">›</button></div></div>
   ${nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
       ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : ""}
-  ${cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
-  ${tarjetaFichaje()}${tarjetaViaje()}${hoyEs ? tarjetaTransferencias() : ""}${deMods("hoy").join("")}
+  ${!MODS.some(m => m.nombre === "stock" && m.hoy) && cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : ""}
+  <div class="grilla">${MODS.some(m => m.nombre === "turno" && m.hoy) ? "" : tarjetaFichaje()}${deMods("hoy").join("")}${tarjetaViaje()}${hoyEs ? tarjetaTransferencias() : ""}</div>
 
   ${!verGanancia() ? `<div class="hero">
     <span class="lab">Vendido ${hoyEs ? "hoy" : "ese día"}</span>
@@ -1523,7 +1524,7 @@ function avisarSinStock(antes, ahora) {
   const ya = new Map(antes.map(x => [x.id, +x.baldes || 0]));
   const mio = ultimoMio && Date.now() - ultimoMio.t < 8000 ? ultimoMio.id : null;
   const nuevos = ahora.filter(x => x.tipo !== "insumo" && x.id !== mio && (+x.baldes || 0) <= NADA && (ya.get(x.id) || 0) > NADA);
-  if (nuevos.length) aviso("Sin stock: " + listar(nuevos.map(x => x.nombre || "un sabor")), "Ver", () => irHoy("faltan"));
+  if (nuevos.length) aviso("Sin stock: " + listar(nuevos.map(x => x.nombre || "un sabor")), "Ver", () => (typeof stkIrFalta === "function" ? stkIrFalta() : irHoy("faltan")));
 }
 /* ---------- Lista de compras (solo el dueño) ----------
    Cuánto se vendió de cada sabor en las últimas 2 semanas, cuánto queda, y cuánto pedir para
@@ -1627,8 +1628,9 @@ function vFaltan() {
 function vMas() {
   const todos = [
     ["mov", "Historial de ventas", "Por turno: quién cobró, qué se vendió y cómo pagaron", true],
+    ["pedidos", "Pedidos", "Lo que piden los clientes por el link", !!VISTAS.turno],
     ["personal", esDueno() ? "Personal y horarios" : "Mis horas y viajes",
-      enNube() ? (esDueno() ? "Quién está trabajando y cuántas horas lleva" : "Lo que llevás trabajado") : "Necesita conectar la nube", true],
+      enNube() ? (esDueno() ? "Quién está trabajando y cuántas horas lleva" : "Lo que llevás trabajado") : "Necesita conectar la nube", !(esDueno() && VISTAS.horas)],
     ["cerrar", "Cerrar caja", "Transferencias, retiros y el cierre del día", true],
     ["rep", "Reportes", "Semana, mes y lo más vendido", esDueno()],
     ["prod", "Precios", "Qué vendés, a cuánto y cuánto helado gasta", esDueno()],
@@ -1657,7 +1659,7 @@ function vMas() {
       <span>Mostrar ganancia, margen y costos <small>(apagado: todavía no se usa)</small></span></label>
   </div></details>` : ""}
   <h2>Apariencia</h2>
-  <div class="seg">${[["noche", "Azul noche"], ["claro", "Azul claro"], ["auto", "Automático"]].map(([t, n]) =>
+  <div class="seg">${[["claro", "Claro"], ["noche", "Oscuro"], ["auto", "Automático"]].map(([t, n]) =>
     `<button class="chip${temaElegido() === t ? " on" : ""}" onclick="aplicarTema('${t}');pintar()">${n}</button>`).join("")}</div>
   <p class="hint">Se guarda en este celular. Automático sigue el modo del teléfono.</p>
   <details class="mas"><summary>Sobre esta app</summary>
@@ -1769,6 +1771,12 @@ const transfPendientes = () => V.filter(v => v.pago === "Transferencia" && !v.ok
 function verificar(id, ok) {
   D.guardar("ventas", id, ok ? { ok: true, okPor: quienAtiende(), okTs: Date.now() } : { ok: false, okPor: null, okTs: null })
     .then(() => { pintar(); if (ok) notificar("Transferencia confirmada", "Deshacer", () => verificar(id, false)); }).catch(fallo);
+}
+// Una venta que llega tarde (cargada sin señal) a un día que ya tenía resumen: el tablero lo rehace.
+function olvidarDiasViejos(antes, ahora) {
+  if (!antes.length || typeof tabOlvidarDia !== "function") return;
+  const ya = new Set(antes.map(v => v.id)), lim = correrDia(HOY(), -1);
+  new Set(ahora.filter(v => !ya.has(v.id) && v.dia < lim).map(v => v.dia)).forEach(tabOlvidarDia);
 }
 // Cuando otro celular cobra por transferencia, acá suena y avisa (con la app abierta).
 let transfVistas = null;
@@ -2215,6 +2223,12 @@ function bajasDe(v) {
 }
 async function anular(t, id) {
   const v = t === "v" ? V.find(x => x.id === id) : null;
+  const g = t === "g" ? G.find(x => x.id === id) : null;
+  // Un pago a proveedor se borra desde su módulo, que borra el pago y su gasto espejo juntos.
+  if (g && g.pagoProv && typeof prvBorrarPago === "function") return prvBorrarPago(g.pagoProv);
+  // Si el día ya tenía su resumen para el tablero, se rehace la próxima vez.
+  const dd = (v || g || {}).dia;
+  if (dd && dd < correrDia(HOY(), -1) && typeof tabOlvidarDia === "function") tabOlvidarDia(dd);
   try {
     await D.borrar(t === "v" ? "ventas" : "gastos", id);
     if (v) {
@@ -2392,6 +2406,8 @@ async function importar() {
   let n = 0;
   try {
     for (const col of COLS) for (const doc of (d[col] || [])) { await D.guardar(col, doc.id, doc); n++; }
+    if (typeof tabOlvidarDia === "function")
+      new Set([...(d.ventas || []), ...(d.gastos || [])].map(x => x.dia).filter(x => x && x < correrDia(HOY(), -1))).forEach(tabOlvidarDia);
     $("#imp").value = ""; notificar("Se restauraron " + n + " registros");
   } catch (e) { fallo(e); }
 }
@@ -2634,7 +2650,7 @@ async function publicarMenu() {
   } catch (e) { menuPublicado = null; }
 }
 async function encender() {
-  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
+  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { GL = x; G = unir(x, HG); },
                      cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
   MODS.forEach(m => Object.assign(destinos, m.destinos || {}));
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).
@@ -2654,7 +2670,7 @@ async function encender() {
   clearInterval(relojVivo);
   relojVivo = setInterval(() => {
     if (!enNube()) return;
-    if ((adentro().length || miViaje()) && ["hoy", "personal", "jornada"].includes(vista)) pintar();
+    if ((adentro().length || miViaje()) && ["hoy", "personal", "jornada", "turno"].includes(vista)) pintar();
   }, 30000);
   // Si quedó un viaje abierto (se recargó la app), se retoma el registro.
   if (enNube() && puedeViajar() && miViaje()) seguir();

@@ -442,7 +442,7 @@ window.FRIGO_MOD.push({
   nombre: "turno",
   cols: { privado: { escuchar: false } },
   vistas: { turno: trnVista, horas: trnHorasVista },
-  padre: { turno: "mas", horas: "mas" },
+  padre: { horas: "mas" },
   mas: () => [
     ["turno", "Entrada y salida", "Quién está trabajando · un toque para marcar", puedeVender()],
     ["horas", "Horas del equipo", "Por día, semana o mes · corregir y tarifas", esDueno()],

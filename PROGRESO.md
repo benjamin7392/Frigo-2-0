@@ -15,7 +15,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] Reglas nuevas en `firestore.rules` (aditivas). Se pegan recién al publicar.
 
 ## Etapa 1 — frentes en paralelo (puertos de prueba) — EN CURSO, 7 agentes
-- [ ] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
+- [x] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
 - [x] (c) Entrada, salida y horas — `m-turno.js` — 8302 (43/43 pruebas)
 - [x] (d) Stock, inventario y mensaje — `m-stock.js` — 8303 (73/73 pruebas)
 - [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
@@ -26,20 +26,22 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 ## Etapa 2
 - [x] Cierre diario y semanal — `m-cierre.js` — 8306 (58/58 pruebas) (adelantado: corre en paralelo, usa las funciones de los otros frentes si existen)
 
+## Integración (hecha): todas las pruebas de los frentes pasan juntas (venta, turno 43, stock 73, proveedores 50, tablero 45, cierre 58, carga)
+
 ## Etapa 3
 - [ ] Auditorías independientes (funcional, números, datos, diseño, mala señal, gratis, seguridad, ganancia) + director de arte
 - [ ] Informe final `INFORME.md`
 
 ## Cambios pendientes en el núcleo (se aplican cuando termine el frente de diseño, que edita index.html)
-- [ ] anular(t,id): si es gasto espejo (pagoProv) llamar prvBorrarPago (pedido de proveedores).
-- [ ] vHoy: sacar tarjetaFichaje() y poner deMods("hoy") antes de tarjetaViaje (pedido de turno).
-- [ ] fichar(): por: quien; salir(): salidaPor: quien.
-- [ ] Menú: "turno" como pestaña; sacar padre turno->mas; ocultar fila "personal" para el dueño (la reemplaza Horas).
+- [x] anular(t,id): si es gasto espejo (pagoProv) llamar prvBorrarPago (pedido de proveedores).
+- [x] vHoy: sacar tarjetaFichaje() y poner deMods("hoy") antes de tarjetaViaje (pedido de turno).
+- [x] fichar(): por: quien; salir(): salidaPor: quien.
+- [x] Menú: "turno" como pestaña; sacar padre turno->mas; ocultar fila "personal" para el dueño (la reemplaza Horas).
 - [ ] vPersonal suma horas de turnos abiertos hasta ahora: no mostrarla al dueño (usa Horas).
-- [ ] vHoy: sacar la línea urgente "Sin stock: …" (la reemplaza el bloque de stock).
-- [ ] avisarSinStock: ir a stkIrFalta() si existe.
+- [x] vHoy: sacar la línea urgente "Sin stock: …" (la reemplaza el bloque de stock).
+- [x] avisarSinStock: ir a stkIrFalta() si existe.
 - [ ] Sacar vCompras/textoCompra/sugerencias/cambiarCompra sin uso (opcional).
-- [ ] anular() e importar(): tabOlvidarDia(dia) para días viejos (resumen desactualizado).
-- [ ] destino ventas: venta nueva de un día viejo (subida tarde sin señal) → tabOlvidarDia.
-- [ ] cierreDe(): ignorar reabiertos y cierres semanales s_ (pedido de cierre).
+- [x] anular() e importar(): tabOlvidarDia(dia) para días viejos (resumen desactualizado).
+- [x] destino ventas: venta nueva de un día viejo (subida tarde sin señal) → tabOlvidarDia.
+- [x] cierreDe(): ignorar reabiertos y cierres semanales s_ (pedido de cierre).
 - [x] reglas fichajes: personal puede guardar `corregido` al completar una salida olvidada.

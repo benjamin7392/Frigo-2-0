@@ -1,7 +1,7 @@
 /* m-turno.js — módulo de FRIGO: entrada, salida y horas trabajadas. Ver ARQUITECTURA.md.
 
    Pantallas:
-   - "turno": una tarjeta grande por persona del equipo con UN botón ("Llegó Cami" / "Se fue Cami",
+   - "turno" (pantalla "Turno"): una tarjeta grande por persona del equipo con UN botón ("Llegó Cami" / "Se fue Cami",
      "Llegué yo" / "Me fui yo"). Un toque guarda la entrada o la salida; "Deshacer" en el aviso.
    - "horas" (solo dueño): horas, días y turnos por persona y por día / semana / mes; el dueño corrige
      entrada y salida y carga tarifas opcionales (colección privado, documento "tarifas").
@@ -11,7 +11,7 @@
    - Las horas salen SOLO de entradas y salidas reales: un turno sin salida no suma horas.
    - El turno es del día del negocio en que empezó (campo "dia" = HOY() al marcar la llegada),
      aunque termine después de medianoche.
-   - Un día trabajado es un día con al menos un turno.
+   - Un día trabajado (pagable) es un día con al menos un turno CERRADO. Los abiertos se cuentan aparte.
 
    Funciones globales para otros módulos (tablero, cierre):
    - trnPersonas() → [{ nombre, corto, correo }]   (equipo, sin cadetes)
@@ -21,7 +21,7 @@
 
 let trnHist = new Map();          // fichajes traídos a pedido (más viejos que la ventana en vivo)
 let trnTraidos = new Set();       // rangos ya pedidos
-let trnTar = null, trnTarPidiendo = false;   // tarifas (solo dueño)
+let trnTar = null, trnTarPidiendo = false, trnTarError = false, trnTarAbrir = false;   // tarifas (solo dueño)
 let trnPer = "dia", trnRef = null, trnQuien = "";   // filtros de la pantalla de horas
 let trnEdit = null;               // fichaje que el dueño está corrigiendo
 let trnTocando = new Set();       // evita el doble toque
@@ -39,7 +39,11 @@ function trnPersonas() {
   if (!lista.length) lista.push({ nombre: quien, corto: null, correo: (yo && yo.email) || "" });
   return lista;
 }
-const trnCorto = nombre => { const p = trnPersonas().find(x => x.nombre === nombre); return (p && p.corto) || nombre; };
+// Siempre el nombre corto ("Camila" → "Cami"), con la función del núcleo.
+const trnCorto = nombre => nomCorto(nombre);
+// "5 h 20 min" con espacios que no cortan.
+const trnDur = ms => reloj(ms).replace(/ /g, "\u00a0");
+const trnSlug = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 30) || "x";
 
 /* ---------- datos ---------- */
 // Todos los fichajes conocidos: los escuchados en vivo (FI) y los traídos a pedido.
@@ -66,7 +70,7 @@ function trnHoras(persona, desde, hasta) {
     .sort((a, b) => a.entrada - b.entrada);
   return {
     ms: turnos.reduce((t, f) => t + trnMs(f), 0),
-    dias: new Set(turnos.map(f => f.dia)).size,
+    dias: new Set(turnos.filter(trnCerrado).map(f => f.dia)).size,   // solo días con un turno cerrado
     turnos: turnos.map(f => ({ ...f })),
     abiertos: turnos.filter(f => !trnCerrado(f)).length,
   };
@@ -117,18 +121,24 @@ function trnTocar(i) {
   }
   trnSeFue(p, f);
 }
+// Id fijo por persona y por turno del día: si dos celulares tocan "Llegó Cami" a la vez, escriben el mismo documento.
+const trnIdLlegada = nombre => "f_" + HOY() + "_" + trnSlug(nombre) + "_" + trnTodos().filter(f => f.persona === nombre && f.dia === HOY()).length;
 async function trnLlego(p) {
-  const id = D.nuevoId(), ahora = Date.now(), yoMismo = p.nombre === quien;
+  const id = trnIdLlegada(p.nombre), ahora = Date.now(), yoMismo = p.nombre === quien;
+  const datos = { dia: HOY(), persona: p.nombre, correo: p.correo || "", entrada: ahora, salida: null, por: quien };
   try {
-    await D.guardar("fichajes", id, { dia: HOY(), persona: p.nombre, correo: p.correo || "", entrada: ahora, salida: null, por: quien });
-    notificar((yoMismo ? "Llegaste" : "Llegó " + (p.corto || p.nombre)) + " a las " + hora(ahora), "Deshacer", () => trnBorrarEntrada(id, ahora));
+    if (D.modo === "cloud" && window.firebase && firebase.firestore) {
+      // Si otro celular ya lo creó, la nube rechaza este segundo intento: se ignora en silencio y no se repite.
+      firebase.firestore().doc("fichajes/" + id).set({ ...datos, id }, { merge: true }).catch(() => {});
+    } else await D.guardar("fichajes", id, datos);
+    notificar((yoMismo ? "Llegaste" : "Llegó " + trnCorto(p.nombre)) + " a las " + hora(ahora), "Deshacer", () => trnBorrarEntrada(id, ahora));
   } catch (e) { fallo(e); }
 }
 async function trnSeFue(p, f) {
   const ahora = Date.now(), yoMismo = p.nombre === quien;
   try {
     await D.guardar("fichajes", f.id, { salida: ahora, salidaPor: quien });
-    notificar((yoMismo ? "Te fuiste" : "Se fue " + (p.corto || p.nombre)) + ": " + reloj(ahora - f.entrada), "Deshacer", () => trnReabrir(f.id, ahora));
+    notificar((yoMismo ? "Te fuiste" : "Se fue " + trnCorto(p.nombre)) + ": " + reloj(ahora - f.entrada), "Deshacer", () => trnReabrir(f.id, ahora));
   } catch (e) { fallo(e); }
 }
 function trnBorrarEntrada(id, cuando) {
@@ -149,9 +159,17 @@ function trnCompletar(id) {
   if (s === null) { notificar("Escribí la hora así: 23:30"); return; }
   if (s > Date.now()) { notificar("Esa hora todavía no pasó"); return; }
   inp.blur();
-  D.guardar("fichajes", id, { salida: s, salidaPor: quien }).then(() => {
-    if (trnHist.has(id)) trnHist.set(id, { ...trnHist.get(id), salida: s, salidaPor: quien });
-    notificar("Salida cargada: " + reloj(s - f.entrada), "Deshacer", () => D.guardar("fichajes", id, { salida: null, salidaPor: null }));
+  const nuevo = { salida: s, salidaPor: quien, corregido: { por: quien, ts: Date.now() } };
+  const antes = { salida: null, salidaPor: f.salidaPor || null, corregido: f.corregido || null };
+  D.guardar("fichajes", id, nuevo).then(() => {
+    if (trnHist.has(id)) trnHist.set(id, { ...trnHist.get(id), ...nuevo });
+    // La nube solo deja volver a abrir una salida de menos de 10 minutos: esta es vieja, así que el
+    // Deshacer queda solo para el dueño (los demás le piden a él que la corrija).
+    if (esDueno()) notificar("Salida cargada: " + reloj(s - f.entrada), "Deshacer", () => {
+      if (trnHist.has(id)) trnHist.set(id, { ...trnHist.get(id), ...antes });
+      D.guardar("fichajes", id, antes).then(pintar).catch(fallo);
+    });
+    else notificar("Salida cargada: " + reloj(s - f.entrada));
     pintar();
   }).catch(fallo);
 }
@@ -171,26 +189,28 @@ function trnAvisoOlvidados() {
 /* ---------- tarjetas ---------- */
 function trnEstado(p) {
   const f = trnAbiertoDe(p.nombre);
-  if (f) return { f, txt: "Trabajando desde las " + hora(f.entrada) + " · " + reloj(Date.now() - f.entrada) };
+  if (f) return { f, txt: "Trabajando desde las " + hora(f.entrada) + " · " + trnDur(Date.now() - f.entrada),
+    corto: "adentro desde " + hora(f.entrada) + " · " + trnDur(Date.now() - f.entrada) };
   const hoy = trnHoras(p.nombre, HOY(), correrDia(HOY(), 1));
-  return { f: null, txt: hoy.turnos.length ? "No está · hoy trabajó " + reloj(hoy.ms) : "No está" };
+  const t = hoy.ms >= 60000 ? "hoy trabajó " + trnDur(hoy.ms) : "";
+  return { f: null, txt: t ? "No está · " + t : "No está", corto: "afuera" };
 }
 function trnBoton(p, f) {
-  const yoMismo = p.nombre === quien, n = p.corto || p.nombre;
+  const yoMismo = p.nombre === quien, n = trnCorto(p.nombre);
   return f ? (yoMismo ? "Me fui yo" : "Se fue " + n) : (yoMismo ? "Llegué yo" : "Llegó " + n);
 }
 
 function trnVista() {
   const ps = trnPersonas();
   const adentroN = ps.filter(p => trnAbiertoDe(p.nombre)).length;
-  return `<h2>Entrada y salida</h2>
+  return `<h2>Turno</h2>
   <p class="hint">${adentroN ? (adentroN === 1 ? "1 persona trabajando ahora." : adentroN + " personas trabajando ahora.") : "Nadie marcó la llegada todavía."} Un toque marca la llegada o la salida.</p>
   ${trnAvisoOlvidados()}
   <div class="grilla trn-grilla">${ps.map((p, i) => {
     const { f, txt } = trnEstado(p), yoMismo = p.nombre === quien;
     return `<div class="card trn-tarjeta${f ? " trn-on" : ""}">
-      <div class="trn-cab"><b class="trn-nombre">${esc(p.corto || p.nombre)}${yoMismo ? " <small>(vos)</small>" : ""}</b>
-        <span class="trn-etq">${f ? "En turno" : "Afuera"}</span></div>
+      <div class="trn-cab"><b class="trn-nombre">${esc(trnCorto(p.nombre))}${yoMismo ? " <small>(vos)</small>" : ""}</b>
+        ${f ? `<span class="estado confirmado">En turno</span>` : `<span class="trn-etq">Afuera</span>`}</div>
       <p class="trn-txt tnum">${esc(txt)}</p>
       <button class="btn trn-b${f ? " ghost" : ""}" onclick="trnTocar(${i})">${esc(trnBoton(p, f))}</button>
     </div>`; }).join("")}</div>
@@ -204,16 +224,16 @@ function trnHoy() {
   const ps = trnPersonas();
   return `${trnAvisoOlvidados()}
   <div class="card trn-hoy"><ul class="list">${ps.map((p, i) => {
-    const { f, txt } = trnEstado(p), yoMismo = p.nombre === quien;
-    return `<li class="${f ? "trn-on" : ""}"><div class="ls"><b>${esc(p.corto || p.nombre)}${yoMismo ? " (vos)" : ""}</b><small class="tnum">${esc(txt)}</small></div>
-      <button class="chip trn-b${f ? "" : " on"}" onclick="trnTocar(${i})">${esc(trnBoton(p, f))}</button></li>`; }).join("")}</ul>
+    const { f, corto } = trnEstado(p), yoMismo = p.nombre === quien;
+    return `<li class="${f ? "trn-on" : ""}"><p class="trn-linea tnum"><b>${esc(trnCorto(p.nombre))}${yoMismo ? " (vos)" : ""}</b> · ${esc(corto)}</p>
+      <button class="btn ghost trn-b trn-chico" onclick="trnTocar(${i})">${esc(trnBoton(p, f))}</button></li>`; }).join("")}</ul>
     <button class="trn-link" onclick="ir('turno')">Ver turno ›</button></div>${trnEstilo()}`;
 }
 
 /* ---------- pantalla de horas (dueño) ---------- */
 function trnRango() {
   const ref = trnRef || HOY();
-  if (trnPer === "dia") return { desde: ref, hasta: correrDia(ref, 1), tit: trnDDMM(ref) };
+  if (trnPer === "dia") return { desde: ref, hasta: correrDia(ref, 1), tit: trnDDMM(ref) + "/" + ref.slice(0, 4) };
   if (trnPer === "semana") { const l = lunesDe(ref); return { desde: l, hasta: correrDia(l, 7), tit: "Semana del " + trnDDMM(l) + " al " + trnDDMM(correrDia(l, 6)) }; }
   const [a, m] = ref.split("-").map(Number), desde = ref.slice(0, 8) + "01";
   const hasta = m === 12 ? (a + 1) + "-01-01" : a + "-" + pad(m + 1) + "-01";
@@ -236,9 +256,11 @@ const trnDin = c => $$(Math.round(c));
 
 function trnHorasVista() {
   if (!esDueno()) return `<h2>Horas del equipo</h2><p class="vacio">Esta pantalla es solo para el dueño.</p>`;
-  if (!trnTar && !trnTarPidiendo && D && D.uno) {
+  if (!trnTar && !trnTarPidiendo && !trnTarError && D && D.uno) {
     trnTarPidiendo = true;
-    D.uno("privado", "tarifas").then(x => { trnTar = x || {}; }).catch(() => { trnTar = {}; }).finally(() => { trnTarPidiendo = false; pintar(); });
+    // Sin señal no se inventan tarifas vacías: se marca el error y no se deja guardar (pisaría todo con ceros).
+    D.uno("privado", "tarifas").then(x => { trnTar = x || {}; trnTarError = false; })
+      .catch(() => { trnTar = null; trnTarError = true; }).finally(() => { trnTarPidiendo = false; pintar(); });
   }
   const r = trnRango();
   // Lo que está fuera de lo que se escucha en vivo se pide una vez.
@@ -268,15 +290,15 @@ function trnHorasVista() {
   <div class="scroll trn-tabla"><table>
     <thead><tr><th>Persona</th><th class="n">Días</th><th class="n">Turnos</th><th class="n">Horas</th>${conTar ? `<th class="n">Por día</th><th class="n">Por hora</th>` : ""}</tr></thead>
     <tbody>${filas.map(x => `<tr><td>${esc(trnCorto(x.n))}${x.abiertos ? `<small class="trn-falta">${x.abiertos === 1 ? "1 turno sin salida" : x.abiertos + " turnos sin salida"}</small>` : ""}</td>
-      <td class="n">${x.dias}</td><td class="n">${x.turnos.length}</td><td class="n">${reloj(x.ms)}</td>
+      <td class="n">${x.dias}</td><td class="n">${x.turnos.length}</td><td class="n trn-nw">${trnDur(x.ms)}</td>
       ${conTar ? `<td class="n">${x.t.dia > 0 ? trnDin(x.dias * x.t.dia) : "—"}</td><td class="n">${x.t.hora > 0 ? trnDin(x.ms / 3600000 * x.t.hora) : "—"}</td>` : ""}</tr>`).join("")}</tbody>
   </table></div>
-  ${conTar ? `<p class="hint">Corresponde pagar: días trabajados × tarifa por día, u horas × tarifa por hora. Los turnos sin salida no suman horas.</p>`
-    : `<p class="hint">Un día trabajado es un día con al menos un turno. Los turnos sin salida no suman horas.</p>`}
+  ${conTar ? `<p class="hint">Corresponde pagar: días trabajados × tarifa por día, u horas × tarifa por hora. Los turnos sin salida no suman días ni horas.</p>`
+    : `<p class="hint">Un día trabajado es un día con al menos un turno cerrado. Los turnos sin salida no suman días ni horas.</p>`}
 
   <h2>Entradas y salidas</h2>
   ${trnFormEdit()}
-  ${det.length ? `<div class="scroll trn-tabla trn-alto"><table>
+  ${det.length ? `<div class="scroll trn-tabla trn-alto trn-det"><table>
     <thead><tr><th>Día</th><th>Persona</th><th class="n">Entró</th><th class="n">Salió</th><th class="n">Horas</th><th></th></tr></thead>
     <tbody>${det.map(f => trnFila(f)).join("")}</tbody></table></div>`
     : `<p class="vacio">Sin turnos en este período.</p>`}
@@ -286,11 +308,12 @@ function trnHorasVista() {
 
 function trnFila(f) {
   const abierto = !trnCerrado(f), viejo = abierto && Date.now() - f.entrada >= TRN_MAX;
-  const fila = `<tr class="${trnEdit === f.id ? "trn-sel" : ""}"><td>${trnDDMM(f.dia)}</td><td>${esc(trnCorto(f.persona))}</td>
-    <td class="n">${hora(f.entrada)}</td>
-    <td class="n">${abierto ? (viejo ? "sin marcar" : "trabajando") : trnHoraSal(f)}</td>
-    <td class="n">${abierto ? "—" : reloj(trnMs(f))}${f.corregido ? `<small class="trn-corr">corregido</small>` : ""}</td>
-    <td class="n"><button class="chip trn-b" onclick="trnEditar('${f.id}')">${trnEdit === f.id ? "Cerrar" : "Corregir"}</button></td></tr>`;
+  // En el celular (< 600 px) cada fila se apila como tarjeta: ver .trn-det en trnEstilo.
+  const fila = `<tr class="${trnEdit === f.id ? "trn-sel" : ""}"><td class="trn-d">${trnDDMM(f.dia)}</td><td class="trn-p">${esc(trnCorto(f.persona))}</td>
+    <td class="n trn-e" data-l="Entró">${hora(f.entrada)}</td>
+    <td class="n trn-s" data-l="Salió">${abierto ? (viejo ? "sin marcar" : "trabajando") : trnHoraSal(f)}</td>
+    <td class="n trn-h">${abierto ? "—" : trnDur(trnMs(f))}${f.corregido ? `<small class="trn-corr">corregido</small>` : ""}</td>
+    <td class="n trn-c"><button class="chip trn-b" onclick="trnEditar('${f.id}')">${trnEdit === f.id ? "Cerrar" : "Corregir"}</button></td></tr>`;
   return fila;
 }
 // Formulario para corregir un turno: arriba de la tabla, para que no quede apretado en el celular.
@@ -350,9 +373,13 @@ function trnBorrar(id) {
 }
 
 /* ---------- tarifas (opcionales, solo dueño) ---------- */
+function trnReintentarTarifas() { trnTarError = false; trnTar = null; trnTarAbrir = true; pintar(); }
 function trnTarifas(nombres) {
   const tar = trnTar || {};
-  return `<details class="mas"><summary>Tarifas (opcional)</summary>
+  if (trnTarError) return `<details class="mas" open><summary>Tarifas (opcional)</summary>
+  <div class="cuerpo"><p class="trn-error">No se pudieron leer las tarifas. Revisá la conexión.</p>
+    <button class="btn ghost trn-b" onclick="trnReintentarTarifas()">Probar de nuevo</button></div></details>`;
+  return `<details class="mas"${trnTarAbrir ? " open" : ""} ontoggle="trnTarAbrir=this.open"><summary>Tarifas (opcional)</summary>
   <div class="cuerpo">
     <p class="hint">Si cargás cuánto se paga por día o por hora, arriba aparece cuánto corresponde pagar. Dejá vacío lo que no uses. Solo lo ve el dueño.</p>
     ${trnTar === null ? `<p class="vacio">Cargando…</p>` : nombres.map((n, i) => `<div class="trn-tar">
@@ -365,6 +392,7 @@ function trnTarifas(nombres) {
   </div></details>`;
 }
 function trnGuardarTarifas() {
+  if (trnTarError || trnTar === null) { notificar("No se pudieron leer las tarifas. Revisá la conexión."); return; }
   const r = trnRango();
   const nombres = [...new Set([...trnPersonas().map(p => p.nombre), ...trnTodos().filter(f => f.dia >= r.desde && f.dia < r.hasta).map(f => f.persona)])];
   const datos = {};
@@ -399,8 +427,13 @@ function trnEstilo() {
   .trn-hoy{padding:var(--s1) 0 var(--s2);margin-bottom:var(--s3)}
   .trn-hoy .list{margin:0}
   .trn-hoy li.trn-on{box-shadow:inset 3px 0 0 var(--ok)}
-  .trn-hoy .chip{flex:none;padding:8px 16px}
-  .trn-link{display:block;margin:var(--s1) var(--s4) 0 auto;background:none;border:0;color:var(--mute);font-size:var(--t-s);min-height:40px}
+  .trn-hoy li{gap:var(--s2);padding-top:var(--s1);padding-bottom:var(--s1)}
+  .trn-linea{margin:0;flex:1 1 auto;min-width:0;font-size:var(--t-s);color:var(--mute);line-height:1.35}
+  .trn-hoy .trn-linea b{display:inline;color:var(--ink);font-weight:var(--peso-m);white-space:nowrap}
+  .trn-on .trn-linea{color:var(--ink)}
+  .trn-hoy .trn-chico{flex:none;width:auto;margin:0;min-height:48px;padding:6px 14px;font-size:var(--t-s);white-space:nowrap}
+  .trn-link{display:flex;align-items:center;margin:0 var(--s2) 0 auto;padding:0 var(--s3);background:none;border:0;color:var(--mute);font-size:var(--t-s);min-height:48px;cursor:pointer}
+  .trn-link:hover{color:var(--ink)}
   .trn-olv{margin-bottom:var(--s3);box-shadow:var(--sombra),inset 0 0 0 1px var(--warn)}
   .trn-olv .f{margin-top:var(--s3)}
   .trn-fila{display:flex;gap:var(--s2);align-items:stretch}
@@ -413,7 +446,25 @@ function trnEstilo() {
   .trn-tabla thead th{position:sticky;top:0;background:var(--surf);z-index:1}
   .trn-alto{max-height:70vh;overflow:auto}
   .trn-tabla small{display:block;color:var(--mute)}
-  .trn-tabla .trn-falta{color:var(--warn)}
+  .trn-tabla .trn-falta{color:var(--warn-t)}
+  .trn-nw,.trn-d,.trn-h,.trn-e,.trn-s{white-space:nowrap}
+  .trn-error{color:var(--bad-t);background:var(--bad-bg);border-radius:var(--r1);padding:var(--s3);margin:0}
+  @media (max-width:599px){
+    .trn-det{max-height:none;overflow:visible}
+    .trn-det table,.trn-det tbody{display:block;width:100%}
+    .trn-det thead{display:none}
+    .trn-det tr{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"d p h" "e s c";column-gap:var(--s3);row-gap:4px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+    .trn-det td{padding:0;border:0;text-align:left}
+    .trn-det .trn-d{grid-area:d;font-weight:var(--peso-m)}
+    .trn-det .trn-p{grid-area:p;font-weight:var(--peso-m)}
+    .trn-det .trn-e{grid-area:e;color:var(--mute)}
+    .trn-det .trn-s{grid-area:s;color:var(--mute)}
+    .trn-det .trn-e:before,.trn-det .trn-s:before{content:attr(data-l) " "}
+    .trn-det .trn-h{grid-area:h;justify-self:end;text-align:right}
+    .trn-det .trn-h small{display:inline;margin-left:6px}
+    .trn-det .trn-c{grid-area:c;justify-self:end}
+    .trn-det .trn-c .chip{min-height:48px}
+  }
   .trn-tabla .chip{padding:6px 14px}
   .trn-sel td{background:var(--surf2)}
   .trn-editc{margin-bottom:var(--s3);box-shadow:var(--sombra),inset 0 0 0 1px var(--line2)}
@@ -430,7 +481,7 @@ function trnEstilo() {
 /* ---------- reloj en vivo ---------- */
 function trnEncender() {
   clearInterval(trnReloj);
-  trnTar = null; trnHist = new Map(); trnTraidos = new Set();
+  trnTar = null; trnTarError = false; trnHist = new Map(); trnTraidos = new Set();
   trnReloj = setInterval(() => {
     if (!D || trnEdit) return;
     // El núcleo ya repinta Hoy cuando hay nube; turno y horas (y Hoy sin nube) los repinta este módulo.
@@ -444,7 +495,7 @@ window.FRIGO_MOD.push({
   vistas: { turno: trnVista, horas: trnHorasVista },
   padre: { horas: "mas" },
   mas: () => [
-    ["turno", "Entrada y salida", "Quién está trabajando · un toque para marcar", puedeVender()],
+    ["turno", "Turno", "Quién está trabajando · un toque para marcar", puedeVender()],
     ["horas", "Horas del equipo", "Por día, semana o mes · corregir y tarifas", esDueno()],
   ],
   hoy: trnHoy,

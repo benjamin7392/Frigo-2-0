@@ -45,3 +45,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] destino ventas: venta nueva de un día viejo (subida tarde sin señal) → tabOlvidarDia.
 - [x] cierreDe(): ignorar reabiertos y cierres semanales s_ (pedido de cierre).
 - [x] reglas fichajes: personal puede guardar `corregido` al completar una salida olvidada.
+
+## Segunda ronda (correcciones de auditoría)
+- [x] Stock y turno corregidos (stock 98/98, turno todo OK).
+- [ ] Núcleo: pocoStock y marcarStock tienen que usar el campo `poco` (pendiente, se aplica cuando termine el corrector del núcleo).

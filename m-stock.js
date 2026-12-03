@@ -5,12 +5,14 @@
    - "venta": lo que vendemos. Sabores (colección `sabores`, campo baldes: 1 Hay, 0.5 Poco, 0 No hay)
      + productos del menú (P, menos Helados, Achilata y Extras) + "Balde de 3 litros" + lo que se agregue.
    - "insumo": papel, servilletas, conos… (colección `items`). Los "propuestos" los aprueba el dueño.
-   Cada marca Poco/No hay queda en `faltas` (para ver qué falta más seguido). */
+   Cada marca Poco/No hay queda en `faltas`: una fila por ítem y por día (id <día>_<ítem>). */
 "use strict";
 
 let stkItems = [], stkFaltas = [], stkListo = false;
 let stkNuevoAbierto = false, stkTab = "todo", stkBusca = "", stkEditar = false, stkMsg = false, stkGrupoNuevo = "insumos";
-const stkSel = new Set(), stkCerrados = new Set(), stkPend = {};
+const stkSel = new Set(), stkPend = {};
+// Grupos abiertos en "Todo": solo Sabores al empezar; se recuerda en la sesión.
+const stkAbiertos = (() => { try { const a = JSON.parse(sessionStorage.getItem("stkAbiertos") || "null"); if (Array.isArray(a)) return new Set(a); } catch (e) {} return new Set(["sabores"]); })();
 let stkMio = null, stkSembrando = false, stkReloj = null, stkAlEncenderUnaVez = false;
 
 const STK_GRUPOS = [["sabores", "Sabores", "venta"], ["palitos", "Palitos", "venta"], ["tortas", "Tortas", "venta"],
@@ -49,10 +51,12 @@ function stkTodosItems() {
   return docs.concat(faltan).map(x => ({ ...x, grupo: STK_GRUPOS.some(g => g[0] === x.grupo) ? x.grupo : (x.lista === "insumo" ? "insumos" : "productos"),
     estado: ["hay", "poco", "no", "propuesto"].includes(x.estado) ? x.estado : "hay" }));
 }
+// "Poco" es una marca propia (campo poco), no se deduce de los baldes: un 0,3 de la versión vieja es "Hay".
+// Si alguien marcó "Hay" desde la venta (solo cambia baldes a 1), la marca vieja de poco ya no vale.
 function stkEstSabor(i) {
   if (!cargado(i)) return "hay";       // nunca se cargó: no se bloquea (igual que el núcleo)
-  const b = baldes(i);
-  return b <= NADA ? "no" : b < 0.75 ? "poco" : "hay";
+  const b = baldes(i), s = S.find(x => x.id === "s" + i) || {};
+  return b <= NADA ? "no" : s.poco && b < 0.75 ? "poco" : "hay";
 }
 const stkSabores = () => MENU.map((n, i) => ({ id: "s" + i, i, nombre: n, grupo: "sabores", lista: "venta", estado: stkEstSabor(i), ord: i, sabor: true }));
 // Todas las filas activas (sin propuestos), ordenadas por grupo y orden.
@@ -74,9 +78,9 @@ function stkFaltantes() {
   return { venta: de("venta"), insumo: de("insumo").concat(stkOtras().map(x => ({ id: x.id, nombre: x.nombre, grupo: "otras", estado: "no" }))) };
 }
 // Qué faltó más seguido entre dos días (desde incluido, hasta excluido). Cuenta días distintos por ítem.
-// Usa lo escuchado en vivo (40 días); para más atrás, pasar lo leído con D.traer("faltas", desde, hasta).
+// Usa lo escuchado en vivo (31 días); para más atrás, pasar lo leído con D.traer("faltas", desde, hasta).
 function stkFaltasFrecuentes(desde, hasta, lista) {
-  desde = desde || correrDia(HOY(), -40); hasta = hasta || correrDia(HOY(), 1);
+  desde = desde || correrDia(HOY(), -31); hasta = hasta || correrDia(HOY(), 1);
   const m = new Map();
   (lista || stkFaltas).filter(x => x && x.dia >= desde && x.dia < hasta).forEach(x => {
     const k = x.item || x.nombre;
@@ -88,9 +92,10 @@ function stkFaltasFrecuentes(desde, hasta, lista) {
 }
 
 /* ---------- marcar ---------- */
-function stkPonerSabor(i, b) {
-  // Quien vende solo puede tocar el campo baldes (así lo piden las reglas). Igual que marcarStock del núcleo.
-  const datos = esDueno() || !cargado(i) ? { nombre: MENU[i], baldes: b, ord: i, activo: true } : { baldes: b };
+function stkPonerSabor(i, b, poco) {
+  // Quien vende solo puede tocar los campos baldes y poco (así lo piden las reglas). Solo el dueño crea el sabor.
+  poco = !!poco && b > NADA;
+  const datos = esDueno() ? { nombre: MENU[i], baldes: b, poco, ord: i, activo: true } : { baldes: b, poco };
   ultimoMio = { id: "s" + i, t: Date.now() };
   return D.guardar("sabores", "s" + i, datos);
 }
@@ -100,22 +105,25 @@ function stkPonerItem(f, estado) {
 }
 const STK_BALDES = { hay: 1, poco: 0.5, no: 0 };
 // Lo que hay que guardar para volver una fila a como estaba.
-const stkFoto = f => f.sabor ? { f, b: cargado(f.i) ? baldes(f.i) : null } : { f, estado: f.estado };
+const stkFoto = f => f.sabor ? { f, b: cargado(f.i) ? baldes(f.i) : null, poco: f.estado === "poco" } : { f, estado: f.estado };
 function stkVolver(foto) {
-  if (foto.f.sabor) return stkPonerSabor(foto.f.i, foto.b == null ? 1 : foto.b);
+  if (foto.f.sabor) return stkPonerSabor(foto.f.i, foto.b == null ? 1 : foto.b, foto.poco);
   return stkPonerItem(foto.f, foto.estado);
 }
 function stkMarcar(id, estado) {
   if (!puedeVender() || !STK_EST[estado]) return;
   const f = stkBuscarFila(id); if (!f || f.estado === estado) return;
+  if (stkSinCargar(f)) { notificar("Todavía no está cargado: pedile al dueño que abra la app"); return; }
   const foto = stkFoto(f);
-  (f.sabor ? stkPonerSabor(f.i, STK_BALDES[estado]) : stkPonerItem(f, estado)).then(() => {
+  (f.sabor ? stkPonerSabor(f.i, STK_BALDES[estado], estado === "poco") : stkPonerItem(f, estado)).then(() => {
     if (estado === "hay") stkSoltarFalta(id); else stkAnotarFalta(f, estado);
     const txt = f.nombre + ": " + (estado === "hay" ? "hay" : estado === "poco" ? "queda poco" : "no hay");
     notificar(txt, "Deshacer", () => { stkSoltarFalta(id); stkVolver(foto).then(pintar).catch(fallo); });
     pintar();
   }).catch(fallo);
 }
+// Un sabor sin documento en la nube solo lo crea el dueño (las reglas no dejan a nadie más).
+const stkSinCargar = f => f.sabor && !esDueno() && !cargado(f.i);
 // La marca se anota en `faltas` unos segundos después: si se deshace, no cuenta.
 function stkAnotarFalta(f, estado) {
   stkSoltarFalta(f.id);
@@ -126,14 +134,15 @@ function stkSoltarFalta(id) { if (stkPend[id]) { clearTimeout(stkPend[id].t); de
 function stkGuardarFalta(id) {
   const p = stkPend[id]; if (!p) return;
   clearTimeout(p.t); delete stkPend[id];
-  Promise.resolve(D.guardar("faltas", D.nuevoId(), p.datos)).catch(() => {});
+  // Una sola fila por ítem y por día: si se vuelve a marcar, se actualiza la misma.
+  Promise.resolve(D.guardar("faltas", stkIdSeguro(p.datos.dia + "_" + id), p.datos)).catch(() => {});
 }
 const stkGuardarFaltasYa = () => Object.keys(stkPend).forEach(stkGuardarFalta);
 
 /* ---------- ya llegó ---------- */
 function stkLlego(ids) {
   if (!puedeVender()) return;
-  const filas = ids.map(stkBuscarFila).filter(f => f && f.estado !== "hay");
+  const filas = ids.map(stkBuscarFila).filter(f => f && f.estado !== "hay" && !stkSinCargar(f));
   if (!filas.length) return;
   const fotos = filas.map(stkFoto);
   filas.forEach(f => stkSoltarFalta(f.id));
@@ -146,8 +155,9 @@ function stkLlego(ids) {
 }
 function stkTildar(id, si) {
   if (si) stkSel.add(id); else stkSel.delete(id);
-  const b = $("#stk-llego");
-  if (b) { b.disabled = !stkSel.size; b.textContent = "Ya llegó lo marcado" + (stkSel.size ? " (" + stkSel.size + ")" : ""); }
+  const b = $("#stk-llego"), pie = $(".stk-pie");
+  if (b) b.textContent = "Ya llegó lo marcado" + (stkSel.size ? " (" + stkSel.size + ")" : "");
+  if (pie) pie.hidden = !stkSel.size;
 }
 const stkLlegoMarcado = () => stkLlego([...stkSel]);
 const stkLlegoTodo = lista => stkLlego(stkFilas().filter(x => x.lista === lista && x.estado !== "hay").map(x => x.id));
@@ -161,7 +171,9 @@ function stkAgregar() {
   if (ya && ya.estado === "propuesto" && esDueno()) { el.value = ""; return stkAprobar(ya.id); }
   if (ya && ya.estado !== "propuesto") { notificar(ya.nombre + " ya está en la lista"); return; }
   const lista = stkListaDe(stkGrupoNuevo), nItems = stkItems.length;
-  const f = { id: "u_" + D.nuevoId(), nombre, grupo: stkGrupoNuevo, lista, ord: 2000 + nItems };
+  // Id a partir del nombre: el mismo ítem cargado desde dos celulares queda en un solo documento.
+  const slug = stkSlug(nombre).slice(0, 70);
+  const f = { id: "u_" + (slug || D.nuevoId()), nombre, grupo: stkGrupoNuevo, lista, ord: 2000 + nItems };
   el.value = ""; el.blur();
   stkPonerItem(f, "hay").then(() => { notificar("Agregado: " + nombre); pintar(); }).catch(fallo);
 }
@@ -200,7 +212,9 @@ async function stkSembrar() {
   const nuevos = stkSemillas().filter(d => !hay.has(d.id) && !fuera.has(d.id));
   // Si el dueño le cambió el nombre a un producto, el ítem lo sigue.
   const renombrar = stkSemillas().filter(d => /^p_/.test(d.id) && hay.has(d.id) && hay.get(d.id).nombre !== d.nombre);
-  if (!nuevos.length && !renombrar.length) return;
+  // Sabores del menú sin documento: los crea el dueño (quien vende no puede crearlos).
+  const sabores = MENU.map((n, i) => i).filter(i => MENU[i] && !cargado(i));
+  if (!nuevos.length && !renombrar.length && !sabores.length) return;
   stkSembrando = true;
   try {
     for (const d of nuevos) {
@@ -209,6 +223,11 @@ async function stkSembrar() {
       await D.guardar("items", d.id, { nombre: d.nombre, grupo: d.grupo, lista: d.lista, ord: d.ord, estado: d.estado, por: quien, ts: Date.now() });
     }
     for (const d of renombrar) await D.guardar("items", d.id, { nombre: d.nombre });
+    for (const i of sabores) {
+      if (cargado(i)) continue;
+      if (D.modo === "cloud" && D.uno && await D.uno("sabores", "s" + i)) continue;
+      await D.guardar("sabores", "s" + i, { nombre: MENU[i], baldes: 1, ord: i, activo: true });
+    }
   } catch (e) { console.error("stock", e); }
   stkSembrando = false;
 }
@@ -249,34 +268,40 @@ function stkCopiar(lista) {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, aMano); else aMano();
 }
 function stkAbrirMsg() { stkMsg = !stkMsg; pintar(); if (stkMsg) { const m = $("#stk-msg"); if (m && m.scrollIntoView) m.scrollIntoView({ block: "start", behavior: "smooth" }); } }
-function stkBloqueMsg(lista) {
+// Un solo botón lleno en pantalla: WhatsApp del primer bloque con algo que pedir; el resto, de borde.
+function stkBloqueMsg(lista, lleno) {
   const t = stkTexto(lista), tit = lista === "venta" ? "Pedido de helados y productos" : "Pedido de insumos";
   return `<div class="card stk-msg-card" data-lista="${lista}"><h3 class="stk-h3">${tit}</h3>
     ${t ? `<div class="stk-msg">${esc(t)}</div>
     <div class="stk-acc2"><button class="btn ghost" onclick="stkCopiar('${lista}')">Copiar</button>
-      <a class="btn stk-wa" href="${esc(stkWa(t))}" target="_blank" rel="noopener">Mandar por WhatsApp</a></div>`
+      <a class="btn stk-wa${lleno ? "" : " ghost"}" href="${esc(stkWa(t))}" target="_blank" rel="noopener">Mandar por WhatsApp</a></div>`
     : `<p class="vacio">Nada que pedir.</p>`}</div>`;
 }
 
 /* ---------- pantalla ---------- */
 function stkIrFalta() { stkTab = "falta"; irHoy("faltan"); }
 function stkBuscar(v) { stkBusca = v; const c = $("#stk-cuerpo"); if (c) c.innerHTML = stkCuerpo(); }
-function stkToggle(g, abierto) { if (abierto) stkCerrados.delete(g); else stkCerrados.add(g); }
+function stkToggle(g, abierto) {
+  if (stkBusca) return;                 // buscando se abre todo: no cuenta como elección
+  if (abierto) stkAbiertos.add(g); else stkAbiertos.delete(g);
+  try { sessionStorage.setItem("stkAbiertos", JSON.stringify([...stkAbiertos])); } catch (e) {}
+}
+const stkEstado = e => `<span class="estado ${e}">${STK_EST[e][1]}</span>`;
+// Una línea por fila: nombre a la izquierda, Hay / Poco / No hay a la derecha (el botón marcado ya dice el estado).
 function stkFila(f) {
-  const [cl, txt] = STK_EST[f.estado];
   const borrable = stkEditar && esDueno() && !f.sabor;
+  const botones = puedeVender() && !(stkEditar && esDueno());
   return `<li class="stk-fila" data-id="${f.id}">
-    <div class="ls con-punto"><span class="sem ${cl}" aria-hidden="true"></span><div class="stk-nom"><b>${esc(f.nombre)}</b><small class="stk-est e-${f.estado}">${txt}</small></div></div>
+    <b class="stk-nom">${esc(f.nombre)}</b>
     ${borrable ? `<button class="btn ghost stk-borrar" onclick="stkBorrar('${f.id}')">Borrar</button>`
-    : stkEditar && esDueno() ? `<small class="stk-nota">Los sabores salen del menú</small>`
-    : puedeVender() ? `<div class="stk3" role="group" aria-label="${esc(f.nombre)}">${["hay", "poco", "no"].map(e => `
-        <button class="stk-b b-${e}${f.estado === e ? " on" : ""}" aria-pressed="${f.estado === e}" onclick="stkMarcar('${f.id}','${e}')">${STK_EST[e][1]}</button>`).join("")}</div>` : ""}
+    : botones ? `<div class="stk3" role="group" aria-label="${esc(f.nombre)}">${["hay", "poco", "no"].map(e => `<button class="stk-b b-${e}${f.estado === e ? " on" : ""}" aria-pressed="${f.estado === e}" onclick="stkMarcar('${f.id}','${e}')">${STK_EST[e][1]}</button>`).join("")}</div>`
+    : stkEstado(f.estado)}
   </li>`;
 }
 function stkGrupo(g, nom, filas, buscando) {
   const nNo = filas.filter(x => x.estado === "no").length, nPoco = filas.filter(x => x.estado === "poco").length;
   const resumen = [filas.length + (filas.length === 1 ? " ítem" : " ítems"), nNo ? nNo + " no hay" : "", nPoco ? nPoco + " poco" : ""].filter(Boolean).join(" · ");
-  return `<details class="mas grupo stk-g"${buscando || !stkCerrados.has(g) ? " open" : ""} ontoggle="stkToggle('${g}',this.open)">
+  return `<details class="mas grupo stk-g"${buscando || stkAbiertos.has(g) ? " open" : ""} ontoggle="stkToggle('${g}',this.open)">
     <summary>${nom}<span>${resumen}</span></summary>
     <ul class="list">${filas.map(stkFila).join("")}</ul></details>`;
 }
@@ -290,7 +315,8 @@ function stkCuerpo() {
     return `<section class="stk-lado"><h2>${tit}</h2>
       ${props.length ? `<div class="card stk-props"><b>¿Los sumamos a insumos?</b><p class="hint">Son ideas. Hasta que digas que sí, no aparecen en la lista ni en el mensaje.</p>
         <ul class="list">${props.map(x => `<li><b>${esc(x.nombre)}</b><div class="stk-acc2 chico">
-          <button class="btn" onclick="stkAprobar('${x.id}')">Sumar</button><button class="btn ghost" onclick="stkBorrar('${x.id}')">No va</button></div></li>`).join("")}</ul></div>` : ""}
+          <button class="btn ghost" onclick="stkAprobar('${x.id}')">Sumar</button><button class="btn ghost" onclick="stkBorrar('${x.id}')">No va</button></div></li>`).join("")}</ul></div>` : ""}
+      ${stkEditar && esDueno() && lista === "venta" ? `<p class="hint">Los sabores salen del menú: se borran desde Productos.</p>` : ""}
       ${gs.map(([g, nom, fs]) => stkGrupo(g, nom, fs, buscando)).join("")}</section>`;
   };
   const html = lado("venta", "Lo que vendemos") + lado("insumo", "Insumos");
@@ -326,26 +352,26 @@ function stkFaltaHtml() {
     return `<section class="stk-lado"><h2>${tit}</h2>
       ${de.length ? `<ul class="list stk-chk">${de.map(x => `
         <li><label><input type="checkbox" ${stkSel.has(x.id) ? "checked" : ""} ${puedeVender() ? "" : "disabled"} onchange="stkTildar('${x.id}',this.checked)">
-          <span class="sem ${STK_EST[x.estado][0]}" aria-hidden="true"></span>
-          <span class="ls"><b>${esc(x.nombre)}</b><small>${stkNombreGrupo(x.grupo)} · <span class="stk-est e-${x.estado}">${STK_EST[x.estado][1]}</span></small></span></label></li>`).join("")}</ul>
+          <span class="ls"><b>${esc(x.nombre)}</b><small>${stkNombreGrupo(x.grupo)}</small></span>${stkEstado(x.estado)}</label></li>`).join("")}</ul>
         ${puedeVender() ? `<button class="btn ghost" onclick="stkLlegoTodo('${lista}')">Ya llegó todo${de.length > 1 ? " (" + de.length + ")" : ""}</button>` : ""}`
         : `<p class="vacio">No falta nada.</p>`}</section>`;
   };
   return `<div class="stk-dos grilla">${lado("venta", "Helados y productos")}${lado("insumo", "Insumos")}</div>
-    ${puedeVender() && f.length ? `<div class="stk-pie"><button class="btn" id="stk-llego" ${stkSel.size ? "" : "disabled"} onclick="stkLlegoMarcado()">Ya llegó lo marcado${stkSel.size ? " (" + stkSel.size + ")" : ""}</button></div>` : ""}`;
+    ${puedeVender() && f.length ? `<div class="stk-pie"${stkSel.size ? "" : " hidden"}><button class="btn" id="stk-llego" onclick="stkLlegoMarcado()">Ya llegó lo marcado${stkSel.size ? " (" + stkSel.size + ")" : ""}</button></div>` : ""}`;
 }
 function stkVista() {
   stkCss();
   if (esDueno()) setTimeout(stkSembrar, 0);
   const fl = stkFaltantes(), nF = fl.venta.length + fl.insumo.length;
-  return `<div class="tit-accion"><h2>Stock</h2>
+  // El título no salta al cambiar de pestaña: el lugar del botón Editar queda reservado (.stk-tit).
+  return `<div class="tit-accion stk-tit"><h2>Stock</h2>
     ${esDueno() && stkTab === "todo" ? `<button class="chip${stkEditar ? " on" : ""}" onclick="stkEditar=!stkEditar;pintar()">${stkEditar ? "Listo" : "Editar"}</button>` : ""}</div>
   <div class="seg" role="tablist">
     <button class="chip${stkTab === "todo" ? " on" : ""}" role="tab" aria-selected="${stkTab === "todo"}" onclick="stkTab='todo';pintar()">Todo</button>
     <button class="chip${stkTab === "falta" ? " on" : ""}" role="tab" aria-selected="${stkTab === "falta"}" onclick="stkTab='falta';stkEditar=false;pintar()">Lo que falta${nF ? " (" + nF + ")" : ""}</button>
   </div>
   ${puedeVender() ? `<button class="btn${stkMsg ? " ghost" : ""}" onclick="stkAbrirMsg()" ${nF || stkMsg ? "" : "disabled"}>${stkMsg ? "Cerrar el mensaje" : "Armar mensaje de lo que falta"}</button>` : ""}
-  ${stkMsg ? `<div id="stk-msg" class="stk-dos grilla">${stkBloqueMsg("venta")}${stkBloqueMsg("insumo")}</div>` : ""}
+  ${stkMsg ? `<div id="stk-msg" class="stk-dos grilla">${stkBloqueMsg("venta", !!stkTexto("venta"))}${stkBloqueMsg("insumo", !stkTexto("venta"))}</div>` : ""}
   ${stkTab === "falta" ? stkFaltaHtml() + stkOtrasHtml() : `
     <p class="hint">${puedeVender() ? "Tocá <b>Hay</b>, <b>Poco</b> o <b>No hay</b>. Poco y No hay pasan solos a <b>Lo que falta</b>." : "Así está cada cosa."}</p>
     <input id="stk-busca" type="search" class="stk-busca" placeholder="Buscar" aria-label="Buscar en el stock" autocomplete="off" value="${esc(stkBusca)}" oninput="stkBuscar(this.value)">
@@ -368,26 +394,31 @@ function stkCss() {
   if (document.getElementById("stk-css")) return;
   const s = document.createElement("style"); s.id = "stk-css";
   s.textContent = `
-.stk-fila{flex-wrap:wrap}
-.stk-fila .ls{flex:1 1 160px}
-.stk-nom b{white-space:normal}
-.stk-est{font-weight:500}
-.stk-est.e-no{color:var(--bad)}.stk-est.e-poco{color:var(--warn)}
-.stk3{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.stk-b{min-height:48px;border:0;border-radius:var(--r1);background:var(--surf2);color:var(--ink);font:inherit;font-size:var(--t-m);font-weight:500;padding:0 6px;cursor:pointer}
+.stk-tit{min-height:48px}
+.list li.stk-fila{flex-wrap:nowrap;gap:var(--s2);padding:4px var(--s2) 4px var(--s4);min-height:56px}
+.stk-fila .stk-nom{display:block;flex:1 1 auto;min-width:0;font-weight:var(--peso-m);white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.25}
+.stk3{flex:none;display:grid;grid-template-columns:repeat(3,62px);gap:4px}
+.stk-b{min-height:48px;border:0;border-radius:var(--r1);background:var(--surf2);color:var(--ink);font:inherit;font-size:var(--t-s);font-weight:500;padding:0 2px;cursor:pointer;white-space:nowrap}
 .stk-b.on{font-weight:700}
-.stk-b.b-hay.on{background:var(--ok-bg);color:var(--ok-t);border-color:var(--ok)}.stk-b.b-poco.on{background:var(--warn-bg);color:var(--warn-t);border-color:var(--warn)}.stk-b.b-no.on{background:var(--bad-bg);color:var(--bad-t);border-color:var(--bad)}
+.stk-b.b-hay.on{background:var(--ok-bg);color:var(--ok-t);box-shadow:inset 0 0 0 1.5px var(--ok)}.stk-b.b-poco.on{background:var(--warn-bg);color:var(--warn-t);box-shadow:inset 0 0 0 1.5px var(--warn)}.stk-b.b-no.on{background:var(--bad-bg);color:var(--bad-t);box-shadow:inset 0 0 0 1.5px var(--bad)}
 .stk-b:active{transform:scale(.97)}
+.stk-b:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 .stk-borrar{width:auto;margin:0;min-height:48px;flex:none}
-.stk-nota{color:var(--mute)}
 .stk-busca{width:100%;min-height:48px;margin:var(--s2) 0 0}
-.stk-g{margin-top:var(--s4)}
+.stk-g{margin-top:var(--s3)}
 .stk-lado>h2{margin-top:var(--s5)}
 .stk-chk li{padding:0}
 .stk-chk label{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:56px;padding:var(--s2) var(--s4);cursor:pointer}
-.stk-chk input{width:28px;height:28px;flex:none;accent-color:var(--acc);margin:0}
+.stk-chk .ls{flex:1 1 auto}
 .stk-chk .ls b{white-space:normal}
+.stk-chk input{-webkit-appearance:none;appearance:none;width:32px;height:32px;flex:none;margin:0;border-radius:8px;background:var(--surf);box-shadow:inset 0 0 0 2px var(--mute);cursor:pointer;display:grid;place-content:center}
+.stk-chk input:checked{background:var(--acc);box-shadow:none}
+.stk-chk input:checked::after{content:"";width:9px;height:16px;border:solid var(--acc-ink);border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.stk-chk input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stk-chk input:disabled{opacity:.5}
+.stk-chk .estado{flex:none}
 .stk-pie{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:5;padding-top:var(--s2)}
+.stk-pie[hidden]{display:none}
 .stk-msg-card{margin-top:var(--s3)}
 .stk-h3{font-size:var(--t-m);font-weight:600;margin:0 0 var(--s2)}
 .stk-msg{white-space:pre-wrap;background:var(--surf2);border-radius:var(--r1);padding:var(--s3);font-size:var(--t-s);line-height:1.5;overflow-wrap:anywhere}
@@ -397,17 +428,17 @@ function stkCss() {
 .stk-props .list li{flex-wrap:wrap}
 .stk-grupos .chip{min-height:48px}
 .stk-hoy{cursor:pointer}
-@media (min-width:600px){.stk-fila{flex-wrap:nowrap}.stk3{flex:0 0 280px}}
+@media (min-width:600px){.stk3{grid-template-columns:repeat(3,76px);gap:6px}}
 @media (min-width:900px){body.ancho .stk-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:0 var(--s5);align-items:start}
- body.ancho .stk-dos .stk-fila{flex-wrap:wrap}body.ancho .stk-dos .stk3{flex:1 1 100%}}
-@media (min-width:1100px){body.ancho .stk-dos .stk-fila{flex-wrap:nowrap}body.ancho .stk-dos .stk3{flex:0 0 260px}}
+ body.ancho .stk-dos .stk3{grid-template-columns:repeat(3,66px);gap:4px}}
+@media (min-width:1100px){body.ancho .stk-dos .stk3{grid-template-columns:repeat(3,76px);gap:6px}}
 `;
   document.head.appendChild(s);
 }
 
 window.FRIGO_MOD.push({
   nombre: "stock",
-  cols: { items: {}, faltas: { ventana: 40 } },
+  cols: { items: {}, faltas: { ventana: 31 } },
   destinos: {
     items: x => { const antes = stkItems; stkItems = x; stkListo = true; stkAvisar(antes, x); },
     faltas: x => { stkFaltas = x; },

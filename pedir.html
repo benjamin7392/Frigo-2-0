@@ -116,6 +116,10 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .mapa{display:block;width:100%;height:190px;border:0;border-radius:12px;background:var(--surf2)}
 .ubic-bot{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
 .ubic-bot a{color:var(--ink);font-size:14px;text-underline-offset:3px;padding:6px 0}
+.promo{background:var(--acc-soft);border-radius:var(--r1);padding:12px 16px;font-size:15px;margin:-6px 0 20px;box-shadow:inset 0 0 0 1px var(--acc)}
+.promo b{color:#ffb3d6}
+.lin.desc span,.lin.desc b{color:#ffb3d6}
+.lin .tnum{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -150,17 +154,24 @@ const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher
 const alfa = (a, b) => a.localeCompare(b, "es", { sensitivity: "base" });
 
 const total = () => carrito.reduce((t, x) => t + x.p * x.c, 0);
+// Descuento de lanzamiento por pedir desde acá (config.js › descuentoApp). Redondeado a pesos enteros.
+const DESC = (window.FRIGO && window.FRIGO.descuentoApp) || null;
+const descActivo = () => !!(DESC && DESC.pct > 0 && HOY() >= (DESC.desde || "") && HOY() <= DESC.hasta);
+const descuento = () => descActivo() ? Math.round(total() * DESC.pct / 100 / 100) * 100 : 0;
+const aPagar = () => total() - descuento();
+const finDesc = () => { const [a, m, d] = DESC.hasta.split("-").map(Number); return ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][new Date(a, m - 1, d).getDay()] + " " + d; };
 const unidades = () => carrito.reduce((t, x) => t + x.c, 0);
 const cantDe = id => (carrito.find(x => x.id === id && !x.s.length) || { c: 0 }).c;
 
 function pintar() {
   const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
-  let pie = false, txtBtn = "Seguir", puede = false, txtPie = "", totPie = total();
+  let pie = false, txtBtn = "Seguir", puede = false, txtPie = "", totPie = aPagar();
   const nPaso = n => `<p class="paso">Paso ${n} de ${PASOS}</p>`;
 
   if (paso === "armar") {
     h += nPaso(1) + `<h1>Armá tu pedido</h1>
       <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
+    if (descActivo()) h += `<p class="promo"><b>${DESC.pct}% off</b> pidiendo por acá, hasta el ${finDesc()}. Se descuenta solo del total.</p>`;
     if (carrito.length) h += resumenCarrito();
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
     const vis = P.filter(p => p.linea !== "Extras");
@@ -237,7 +248,9 @@ function resumenCarrito() {
     ${carrito.map(x => `<div class="lin">
       <span><b>${x.c} x ${esc(x.n)}</b>${x.s.length ? `<small>${esc(x.s.join(", "))}</small>` : ""}</span>
       <span class="der"><b class="tnum">${$$(x.p * x.c)}</b><button class="quitar" onclick="quitar(${x.k})">Quitar</button></span></div>`).join("")}
-    <div class="lin tot"><b>Total</b><b class="tnum">${$$(total())}</b></div>
+    ${descActivo() ? `<div class="lin"><span>Subtotal</span><span class="tnum">${$$(total())}</span></div>
+    <div class="lin desc"><span>Descuento ${DESC.pct}% por pedir por acá</span><b class="tnum">−${$$(descuento())}</b></div>` : ""}
+    <div class="lin tot"><b>Total</b><b class="tnum">${$$(aPagar())}</b></div>
   </section>`;
 }
 
@@ -293,7 +306,8 @@ function ticket() {
     "PEDIDO FRIGO",
     pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + "  " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + " hs",
     RAYA, ...lineas, RAYA,
-    "TOTAL: " + $$(total()),
+    ...(descActivo() ? ["Subtotal: " + $$(total()), "Descuento " + DESC.pct + "% pedido por la app: -" + $$(descuento())] : []),
+    "TOTAL: " + $$(aPagar()),
     RAYA,
     "Nombre: " + lim(datos.nombre),
     "Dirección: " + lim(datos.direccion),
@@ -319,7 +333,7 @@ function bloqueUbicacion() {
   }
   return `<div class="ubic">
     <button class="btn-ubic" onclick="pedirUbicacion()" ${buscandoUbic ? "disabled" : ""}>${buscandoUbic ? "Buscando tu ubicación…" : "📍 Agregar mi ubicación exacta"}</button>
-    <p class="ayuda chico">Opcional. Nos llega en el WhatsApp como un punto en el mapa, para encontrarte más rápido.</p></div>`;
+    <p class="ayuda chico">Opcional. Antes, activá la ubicación de tu celular. Nos llega en el WhatsApp como un punto en el mapa, para encontrarte más rápido.</p></div>`;
 }
 function pedirUbicacion() {
   if (!navigator.geolocation) { avisoCorto("Este celular no deja compartir la ubicación."); return; }
@@ -327,7 +341,7 @@ function pedirUbicacion() {
   navigator.geolocation.getCurrentPosition(
     pos => { buscandoUbic = false; ubic = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy || 0 }; pintar(); },
     err => { buscandoUbic = false; pintar();
-      avisoCorto(err && err.code === 1 ? "No diste permiso. Igual podés pedir con la dirección." : "No pudimos ubicarte. Igual podés pedir con la dirección."); },
+      avisoCorto(err && err.code === 1 ? "No diste permiso. Igual podés pedir con la dirección." : "No pudimos ubicarte. Fijate que la ubicación del celular esté activada, o pedí con la dirección."); },
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 }
 function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(ticket()); }

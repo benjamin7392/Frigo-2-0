@@ -9,6 +9,9 @@ window.FRIGO = {
   // Envíos a domicilio y GPS del reparto. Apagados: los pedidos son para pasar a buscar.
   envios: false,
   gps: false,
+  // Descuento para quien pide por la página de pedidos (pedir.html). Se apaga solo después de "hasta".
+  // Para sacarlo antes: descuentoApp: null
+  descuentoApp: { pct: 10, desde: "2026-12-03", hasta: "2026-12-09" },
   firebase: {
     apiKey:     "AIzaSyB-inIgCwkHqhYPvNCjjCt63QFer0P3_FA",
     authDomain: "frigo-27072.firebaseapp.com",

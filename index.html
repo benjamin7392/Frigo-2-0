@@ -127,10 +127,8 @@ h3{font-weight:var(--peso-f)}
 
 /* ---------- encabezado ---------- */
 header{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s3) 0 var(--s2);min-height:60px}
-.logo{display:block;height:34px;width:auto}
-.logo-noche{display:none}
-html[data-tema="noche"] .logo-claro{display:none}
-html[data-tema="noche"] .logo-noche{display:block}
+/* logo: la silueta del archivo (sin deformar) pintada con el azul Frigo apagado: el único toque de marca */
+.logo{display:block;height:34px;aspect-ratio:600/326;background:var(--marca);-webkit-mask:url(logo.png) center/contain no-repeat;mask:url(logo.png) center/contain no-repeat}
 .sw{display:none}
 /* estado de la conexión: una pastilla con punto y palabra */
 .est{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--s1) var(--s2);font-size:var(--t-xs);color:var(--mute);min-width:0;text-align:right}
@@ -414,7 +412,7 @@ h3.tit{font-size:var(--t-l);font-weight:var(--peso-f);margin:var(--s1) 0 var(--s
 .dia{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);color:var(--mute);font-size:var(--t-s)}
 .dia span{min-width:44px}
 .flechas{display:flex;gap:var(--s2)}
-.flecha{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink);font-size:22px;line-height:1;display:grid;place-items:center;padding:0 0 3px}
+.flecha{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:var(--surf);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink);font:400 26px/1 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;padding:0 0 3px}
 .flecha:hover:not([disabled]){background:var(--surf2)}
 .flecha[disabled]{opacity:.35;cursor:default}
 .dia .flecha:first-child{order:0}.dia span{order:1}.dia .flecha:last-child{order:2}
@@ -527,10 +525,7 @@ textarea{min-height:120px;line-height:1.45}
   /* el menú pasa a ser una columna a la izquierda */
   nav{top:0;right:auto;bottom:0;width:var(--nav-w);display:flex;flex-direction:column;border-top:0;border-right:1px solid var(--line);background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none;padding:calc(var(--s5) + env(safe-area-inset-top,0px)) var(--s3) var(--s4);overflow-y:auto}
   nav .marca{display:flex;align-items:center;padding:0 var(--s3) var(--s5)}
-  nav .marca img{height:36px;width:auto}
-  nav .marca .logo-noche{display:none}
-  html[data-tema="noche"] nav .marca .logo-claro{display:none}
-  html[data-tema="noche"] nav .marca .logo-noche{display:block}
+  nav .marca .logo{height:40px}
   nav .in{display:flex;flex-direction:column;align-items:stretch;gap:2px;max-width:none;margin:0;padding:0}
   nav button,nav button.solo-ancho{display:flex;flex-direction:row;justify-content:flex-start;gap:var(--s3);min-height:48px;padding:0 var(--s3);font-size:15px;border-radius:var(--r1);color:var(--mute);order:var(--o,5)}
   nav button:hover{background:var(--surf2);color:var(--ink)}
@@ -566,7 +561,6 @@ textarea{min-height:120px;line-height:1.45}
   .list:has(>li.stk):after{content:"";grid-column:auto / -1;background:var(--surf)}
   /* filtros y avisos sin estirarse de punta a punta */
   #app>.seg{max-width:520px}
-  .urgente,.aviso,#senal{max-width:760px}
   .dos{gap:var(--s4)}
   details.mas>.cuerpo{max-width:none}
   #app>.btn:not(.ghost){max-width:420px}
@@ -583,7 +577,7 @@ textarea{min-height:120px;line-height:1.45}
 <body>
 <main>
   <header>
-    <img class="logo logo-claro" src="logo-azul.png" alt="Frigo Heladería" width="56" height="34"><img class="logo logo-noche" src="logo.png" alt="" aria-hidden="true" width="63" height="34">
+    <span class="logo" role="img" aria-label="Frigo Heladería"></span>
     <div class="est" id="est" role="status" aria-live="polite"></div>
   </header>
   <div id="senal" role="alert" hidden></div>
@@ -594,7 +588,7 @@ textarea{min-height:120px;line-height:1.45}
 
 <!-- Menú: celular y tablet, barra abajo; pantalla ancha, columna a la izquierda. Lo arma armarMenu() desde SECCIONES. -->
 <nav id="nav" hidden aria-label="Secciones">
-  <div class="marca"><img class="logo-claro" src="logo-azul.png" alt="Frigo Heladería" width="59" height="36"><img class="logo-noche" src="logo.png" alt="" aria-hidden="true" width="66" height="36"></div>
+  <div class="marca"><span class="logo" role="img" aria-label="Frigo Heladería"></span></div>
   <div class="in">
     <button data-v="hoy" onclick="irHoy('hoy')"><span class="ic"></span><span class="lbl">Inicio</span></button>
     <button data-v="faltan" onclick="irHoy('faltan')"><span class="ic"></span><span class="lbl">Stock</span><span class="pin punto" id="pinF" hidden aria-label="Falta stock"></span></button>

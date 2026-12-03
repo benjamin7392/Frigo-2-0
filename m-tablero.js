@@ -294,10 +294,14 @@ function tabBloqueFaltantes(r) {
   const nombreDe = x => typeof x === "string" ? x : Array.isArray(x) ? x[0] : (x && (x.nombre || x.n || x.item)) || "";
   const estadoDe = x => x && typeof x === "object" && !Array.isArray(x) ? (x.estado === "poco" ? "Poco" : x.estado === "no" ? "No hay" : "") : "";
   let act, viejo = false;
-  if (typeof stkFaltantes === "function") act = tabTalVez("falt", () => stkFaltantes());
+  if (typeof stkFaltantes === "function") {
+    try { act = stkFaltantes(); } catch (e) { console.error("tablero", e); act = []; }
+    if (act && !Array.isArray(act) && typeof act.then !== "function") act = [].concat(act.venta || [], act.insumo || []);   // { venta, insumo }
+  }
   else { viejo = true; act = criticos().map(x => ({ nombre: x[0], estado: "no" })).concat(FA.map(x => ({ nombre: x.nombre, estado: "" }))); }
   const hastaX = correrDia(r.hasta, 1);
-  let frec = typeof stkFaltasFrecuentes === "function" ? tabTalVez("frec|" + r.desde + "|" + hastaX, () => stkFaltasFrecuentes(r.desde, hastaX)) : null;
+  let frec = null;
+  if (typeof stkFaltasFrecuentes === "function") { try { frec = stkFaltasFrecuentes(r.desde, hastaX); } catch (e) { console.error("tablero", e); } }
   const actHtml = act === undefined ? `<p class="vacio">Cargando…</p>` : !act || !act.length ? `<p class="vacio">No falta nada marcado ahora.</p>`
     : `<ul class="list">${act.map(x => `<li><span>${esc(nombreDe(x))}</span><span class="r">${esc(estadoDe(x))}</span></li>`).join("")}</ul>`;
   let frecHtml;
@@ -314,15 +318,20 @@ function tabBloqueEquipo(r) {
   const hastaX = correrDia(r.hasta, 1);
   let filas = [];
   if (typeof trnHoras === "function" && typeof trnPersonas === "function") {
-    const gente = (tabTalVez("pers", () => trnPersonas()) || []).map(p => typeof p === "string" ? p : (p && (p.nombre || p.persona)) || "").filter(Boolean);
+    // Las personas del equipo más cualquiera que haya fichado en esas fechas; se muestran las que trabajaron.
+    const fich = (typeof trnTodos === "function" ? trnTodos() : FI).filter(f => f.dia >= r.desde && f.dia <= r.hasta).map(f => f.persona);
+    let gente; try { gente = (trnPersonas() || []).map(p => typeof p === "string" ? p : (p && (p.nombre || p.persona)) || ""); } catch (e) { gente = []; }
+    gente = [...new Set(gente.concat(fich).filter(Boolean))];
     filas = gente.map(p => {
-      const x = tabTalVez("hs|" + p + "|" + r.desde + "|" + hastaX, () => trnHoras(p, r.desde, hastaX));
-      if (x == null) return [p, 0, 0, ""];
+      let x; try { x = trnHoras(p, r.desde, hastaX); } catch (e) { console.error("tablero", e); x = null; }
+      if (x == null || typeof x.then === "function") return [p, 0, 0, ""];
       if (typeof x === "number") return [p, x, null, ""];
       const ms = x.ms != null ? x.ms : (x.horas || 0) * 3600000;
-      const sin = x.sinSalida || x.abiertos || 0;
-      return [p, ms, x.dias != null ? x.dias : null, sin ? `falta la salida en ${sin} día${sin > 1 ? "s" : ""}` : ""];
-    });
+      const abiertos = Array.isArray(x.turnos) ? x.turnos.filter(f => !f.salida) : [];
+      const ahora = abiertos.filter(f => Date.now() - f.entrada < 16 * 3600000).length;
+      const sin = Array.isArray(x.turnos) ? abiertos.length - ahora : (x.sinSalida || x.abiertos || 0);
+      return [p, ms, x.dias != null ? x.dias : null, [ahora ? "trabajando ahora" : "", sin ? `falta la salida en ${sin} día${sin > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")];
+    }).filter(f => f[1] || f[2] || f[3]);
   } else {
     const fs = FI.filter(f => f.dia >= r.desde && f.dia <= r.hasta);
     const pers = [...new Set(fs.map(f => f.persona).filter(Boolean))].sort();
@@ -345,7 +354,8 @@ function tabBloqueGastos(s, r) {
   let prov = "";
   if (typeof prvPagosEntre === "function") {
     const hastaX = correrDia(r.hasta, 1);
-    const x = tabTalVez("prv|" + r.desde + "|" + hastaX, () => prvPagosEntre(r.desde, hastaX));
+    let x; try { x = prvPagosEntre(r.desde, hastaX); } catch (e) { console.error("tablero", e); x = null; }
+    if (x && typeof x.then === "function") x = tabTalVez("prv|" + r.desde + "|" + hastaX, () => x);
     if (x === undefined) prov = `<p class="vacio">Cargando pagos a proveedores…</p>`;
     else {
       const m = new Map();

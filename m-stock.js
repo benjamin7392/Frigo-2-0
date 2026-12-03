@@ -9,7 +9,7 @@
 "use strict";
 
 let stkItems = [], stkFaltas = [], stkListo = false;
-let stkTab = "todo", stkBusca = "", stkEditar = false, stkMsg = false, stkGrupoNuevo = "insumos";
+let stkNuevoAbierto = false, stkTab = "todo", stkBusca = "", stkEditar = false, stkMsg = false, stkGrupoNuevo = "insumos";
 const stkSel = new Set(), stkCerrados = new Set(), stkPend = {};
 let stkMio = null, stkSembrando = false, stkReloj = null, stkAlEncenderUnaVez = false;
 
@@ -298,7 +298,7 @@ function stkCuerpo() {
 }
 function stkAgregarHtml() {
   if (!puedeVender()) return "";
-  return `<details class="mas stk-nuevo"><summary>Agregar algo a la lista</summary><div class="cuerpo">
+  return `<details class="mas stk-nuevo"${stkNuevoAbierto ? " open" : ""} ontoggle="stkNuevoAbierto=this.open"><summary>Agregar algo a la lista</summary><div class="cuerpo">
     <label class="f" for="stk-nuevo">Qué es</label>
     <input id="stk-nuevo" maxlength="60" placeholder="Ej. Cucharitas" autocomplete="off" onkeydown="if(event.key==='Enter')stkAgregar()">
     <p class="f">Dónde va</p>

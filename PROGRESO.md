@@ -16,7 +16,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 
 ## Etapa 1 — frentes en paralelo (puertos de prueba) — EN CURSO, 7 agentes
 - [ ] (a+b) Diseño: paleta tenue, sistema de diseño, web con menú lateral, tablet — `index.html` (solo `<style>` y el armado de nav) — 8301
-- [ ] (c) Entrada, salida y horas — `m-turno.js` — 8302
+- [x] (c) Entrada, salida y horas — `m-turno.js` — 8302 (43/43 pruebas)
 - [ ] (d) Stock, inventario y mensaje — `m-stock.js` — 8303
 - [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
 - [ ] (f) Tablero y estadísticas — `m-tablero.js` — 8305
@@ -32,3 +32,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 
 ## Cambios pendientes en el núcleo (se aplican cuando termine el frente de diseño, que edita index.html)
 - [ ] anular(t,id): si es gasto espejo (pagoProv) llamar prvBorrarPago (pedido de proveedores).
+- [ ] vHoy: sacar tarjetaFichaje() y poner deMods("hoy") antes de tarjetaViaje (pedido de turno).
+- [ ] fichar(): por: quien; salir(): salidaPor: quien.
+- [ ] Menú: "turno" como pestaña; sacar padre turno->mas; ocultar fila "personal" para el dueño (la reemplaza Horas).
+- [ ] vPersonal suma horas de turnos abiertos hasta ahora: no mostrarla al dueño (usa Horas).

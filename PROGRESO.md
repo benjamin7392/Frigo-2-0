@@ -20,7 +20,7 @@ Respaldo del código antes de empezar: etiqueta `respaldo-antes-mejoras` (= 4.7)
 - [x] (d) Stock, inventario y mensaje — `m-stock.js` — 8303 (73/73 pruebas)
 - [x] (g) Proveedores — `m-proveedores.js` — 8304 (50/50 pruebas)
 - [x] (f) Tablero y estadísticas — `m-tablero.js` — 8305 (45/45 pruebas)
-- [ ] (e) Investigación Mercado Pago, avisos con la app cerrada y límites gratis — `docs/INVESTIGACION.md`
+- [x] (e) Investigación Mercado Pago, avisos con la app cerrada y límites gratis — `docs/INVESTIGACION.md`
 - [x] (h) Ganancia apagada — núcleo
 
 ## Etapa 2

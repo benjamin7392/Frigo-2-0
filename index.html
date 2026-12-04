@@ -703,7 +703,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.9";
+const VERSION = "5.10";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -924,6 +924,14 @@ const MENU_REAL = [
 // OJO: subir este número vuelve a cargar TODO el menú y pone el stock en 1. Para cambios
 // puntuales usar un arreglo de una sola vez, como arreglarBano().
 const MENU_VERSION = 2;
+// Sabores agregados desde la app (Sabores › Agregar sabor): viven en la colección sabores con id s35, s36…
+// y se suman al final de MENU. Los 35 de base no cambian de lugar, así el stock y lo vendido siguen iguales.
+const MENU_BASE = MENU.length;
+function menuExtras(docs) {
+  const ex = docs.filter(d => /^s\d+$/.test(d.id) && +d.id.slice(1) >= MENU_BASE && d.tipo !== "insumo" && String(d.nombre || "").trim())
+    .sort((a, b) => a.id.slice(1) - b.id.slice(1));
+  for (const d of ex) { const k = +d.id.slice(1); if (k > MENU.length) break; MENU[k] = String(d.nombre).trim().slice(0, 40); }
+}
 const PAGOS = ["Efectivo","Transferencia"];
 // Para mostrar totales: las formas de hoy más cualquier otra que aparezca en ventas viejas.
 const pagosEn = vs => [...new Set([...PAGOS, ...vs.map(v => v.pago).filter(Boolean)])];
@@ -2874,7 +2882,7 @@ async function publicarMenu() {
   } catch (e) { menuPublicado = null; }
 }
 async function encender() {
-  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { olvidarDiasViejos(GL, x); GL = x; G = unir(x, HG); },
+  const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { menuExtras(x); avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { olvidarDiasViejos(GL, x); GL = x; G = unir(x, HG); },
                      cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
   MODS.forEach(m => Object.assign(destinos, m.destinos || {}));
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).

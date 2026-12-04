@@ -113,6 +113,30 @@ async function sabCopiar() {
   catch (e) { notificar("No se pudo copiar"); }
 }
 
+/* ---------- agregar sabores nuevos (solo el dueño, como el resto del menú) ---------- */
+const sabExiste = n => MENU.some(m => m && m.toLowerCase() === n.toLowerCase());
+function sabAgregar() {
+  const el = document.getElementById("sabNuevo"); if (!el) return;
+  const n = el.value.trim().replace(/\s+/g, " ").slice(0, 40);
+  if (n.length < 2) { notificar("Escribí el nombre del sabor"); el.focus(); return; }
+  if (sabExiste(n)) { notificar(n + " ya está en la lista"); return; }
+  const i = MENU.length;
+  MENU.push(n);
+  D.guardar("sabores", "s" + i, { nombre: n, baldes: 1, poco: false, ord: i, activo: true, extra: true });
+  notificar(n + " agregado. Ya aparece en Stock, en Vender y en la página de pedidos.");
+  pintar();
+}
+function sabRenombrar(i) {
+  if (i < MENU_BASE || !MENU[i]) return;
+  const n = (prompt("Nuevo nombre para " + MENU[i], MENU[i]) || "").trim().replace(/\s+/g, " ").slice(0, 40);
+  if (n.length < 2 || n === MENU[i]) return;
+  if (sabExiste(n)) { notificar(n + " ya está en la lista"); return; }
+  MENU[i] = n;
+  D.guardar("sabores", "s" + i, { nombre: n });
+  notificar("Listo: ahora se llama " + n);
+  pintar();
+}
+
 function sabVista() {
   const lista = sabLista(), hay = lista.filter(x => x.estado !== "no").length;
   setTimeout(sabPrevia, 0);
@@ -134,6 +158,14 @@ function sabVista() {
       </div>
       <p class="hint">En el celular se abre "Compartir": elegí WhatsApp y el chat del cliente. En la compu, la imagen se descarga para adjuntarla.</p>
     </section>
+    ${esDueno() ? `<section class="card sab-nuevo" aria-label="Agregar un sabor">
+      <h3>Agregar un sabor</h3>
+      <div class="sab-fila"><input id="sabNuevo" maxlength="40" placeholder="Ej: Maracuyá" autocomplete="off"
+        onkeydown="if(event.key==='Enter')sabAgregar()"><button class="btn" onclick="sabAgregar()">Agregar</button></div>
+      ${MENU.slice(MENU_BASE).some(Boolean) ? `<p class="hint">Agregados por vos (tocá para cambiar el nombre):</p>
+      <div class="sab-chips">${MENU.map((n, i) => [n, i]).slice(MENU_BASE).filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0], "es", { sensitivity: "base" }))
+        .map(([n, i]) => `<button class="chip" onclick="sabRenombrar(${i})">${esc(n)} ✎</button>`).join("")}</div>` : ""}
+    </section>` : ""}
   </div>`;
 }
 
@@ -148,7 +180,12 @@ function sabVista() {
   .sab-chip.no small{text-decoration:none;display:inline-block;margin-left:4px;color:var(--bad-t)}
   .sab-img{display:grid;gap:10px}
   .sab-img img{width:100%;height:auto;max-width:420px;border-radius:12px;box-shadow:var(--sombra);background:#002e5a;justify-self:center}
-  .sab-img .dos .btn{margin-top:0}`;
+  .sab-img .dos .btn{margin-top:0}
+  .sab-nuevo h3{margin:0 0 10px;font-size:var(--t-m,17px)}
+  .sab-fila{display:flex;gap:8px}
+  .sab-fila input{flex:1;min-width:0}
+  .sab-fila .btn{width:auto;margin:0;flex:none}
+  @media (min-width:900px){.sab-nuevo{grid-column:1}}`;
   document.head.appendChild(css);
 })();
 

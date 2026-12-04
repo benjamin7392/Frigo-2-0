@@ -155,7 +155,7 @@ const GRUPOS = ["Helados", "Achilata", "Palitos", "Premium", "Tortas", "Promos",
 let paso = "armar", ultimoPaso = null;
 let carrito = [];            // { k, id, n, p, c, s:[] }  k = clave de la línea
 let armando = null, sabores = [];   // producto al que se le están eligiendo gustos
-let datos = { nombre: "", direccion: "", referencia: "", pago: "" };
+let datos = { nombre: "", direccion: "", referencia: "", pago: "", titular: "" };
 // Interruptor del delivery (lo abren y cierran en la app del local). null = todavía no se sabe.
 let dlv = null, dlvSinPermiso = false;
 const abierto = () => dlvSinPermiso || !!(dlv && dlv.abierto && Date.now() < (dlv.hasta || 0));
@@ -163,6 +163,7 @@ let ubic = null, buscandoUbic = false;   // { lat, lng, acc } de la ubicación e
 let kSig = 1;
 
 const MENU = ["Chocolate","Chocolate blanco","Chocolate Frigo","Chocolate Rocher","Chocolate a la cubana","Dulce de leche","Dulce de leche Crocante","Dulce de leche con Nuez","Dulce leche granizado","Dulce de leche Frigo","Tramontana","Flan","Frutilla","Frutilla Frigo","Americana","Vainilla","Cereza","Frambuesa","Bananita Dolca","Banana Split","Oreo","Roclets","Menta Granizada","Crema del Cielo","Durazno","Ananá","Limón","Mango","Sandía","Granizado","Frutos del bosque","Mantecol","Kinotos al whisky","Kinder","Pink Lemon"];
+const MENU_BASE = MENU.length;
 const alfa = (a, b) => a.localeCompare(b, "es", { sensitivity: "base" });
 
 const total = () => carrito.reduce((t, x) => t + x.p * x.c, 0);
@@ -224,6 +225,9 @@ function pintar() {
       <div class="pagos" role="group" aria-labelledby="tPago">
         ${["Efectivo", "Transferencia"].map(f => `<button class="op${datos.pago === f ? " on" : ""}" aria-pressed="${datos.pago === f}" onclick="pagar('${f}')"><b>${f}</b><span class="tic"></span></button>`).join("")}
       </div>
+      ${datos.pago === "Transferencia" ? `<label class="etq espacio" for="tit">Nombre y apellido de quien transfiere</label>
+      <input id="tit" value="${esc(datos.titular)}" placeholder="Como figura en la cuenta" autocomplete="name" maxlength="60" oninput="datos.titular=this.value;revisar()">
+      <p class="ayuda chico">Es obligatorio: así sabemos que la transferencia es tuya.</p>` : ""}
       <button class="atras" onclick="volver()">Volver atrás</button>`;
     pie = true; puede = completo(); txtPie = unidades() + (unidades() === 1 ? " producto" : " productos");
 
@@ -302,9 +306,12 @@ function tocarGusto(i) {
   pintar();
 }
 
-const completo = () => datos.nombre.trim().length > 1 && datos.direccion.trim().length > 3 && !!datos.pago;
+// Nombre y apellido: al menos dos palabras.
+const titularOk = () => datos.titular.trim().split(/\s+/).filter(w => w.length > 1).length >= 2;
+const completo = () => datos.nombre.trim().length > 1 && datos.direccion.trim().length > 3 && !!datos.pago
+  && (datos.pago !== "Transferencia" || titularOk());
 function revisar() { if ($("#pieBtn")) $("#pieBtn").disabled = !completo(); }
-function pagar(f) { datos.pago = f; pintar(); }
+function pagar(f) { datos.pago = f; pintar(); if (f === "Transferencia" && !titularOk()) { const t = $("#tit"); if (t) t.focus(); } }
 
 function siguiente() {
   if (paso === "gustos") {
@@ -343,6 +350,7 @@ function ticket() {
     ...(lim(datos.referencia) ? ["Referencia: " + lim(datos.referencia)] : []),
     ...(ubic ? ["Ubicación exacta: " + linkMapa()] : []),
     "Pago: " + datos.pago,
+    ...(datos.pago === "Transferencia" ? ["Transfiere: " + lim(datos.titular)] : []),
     RAYA,
     "Somos originales, somos Frigo",
   ].join("\n");
@@ -401,6 +409,10 @@ function avisoCorto(t) {
     setInterval(() => { if (dlv && dlv.abierto && Date.now() >= dlv.hasta) pintar(); }, 30000);
     bd.collection("sabores").onSnapshot(s => {
       S = s.docs.map(d => ({ ...d.data(), id: d.id }));
+      // Sabores agregados en la app del local (s35, s36…): se suman al final, sin mover los de base.
+      S.filter(d => /^s\d+$/.test(d.id) && +d.id.slice(1) >= MENU_BASE && d.tipo !== "insumo" && String(d.nombre || "").trim())
+        .sort((a, b) => a.id.slice(1) - b.id.slice(1))
+        .forEach(d => { const k = +d.id.slice(1); if (k <= MENU.length) MENU[k] = String(d.nombre).trim().slice(0, 40); });
       // Mismo criterio que la app del local: una vez que el dueño cargó el stock, todo sabor
       // sin baldes (o que nunca se cargó) figura "Hoy no hay".
       const cargados = S.filter(x => x.tipo !== "insumo" && /^s\d+$/.test(x.id));

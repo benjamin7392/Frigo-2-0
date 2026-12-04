@@ -689,6 +689,7 @@ textarea{min-height:120px;line-height:1.45}
 <!-- Módulos: cada uno se registra en FRIGO_MOD; el núcleo (abajo) los integra al arrancar. -->
 <script>window.FRIGO_MOD = [];</script>
 <script src="m-delivery.js"></script>
+<script src="m-clientes.js"></script>
 <script src="m-turno.js"></script>
 <script src="m-stock.js"></script>
 <script src="m-proveedores.js"></script>
@@ -703,7 +704,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.10";
+const VERSION = "5.11";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -1460,15 +1461,16 @@ function vPedidos() {
         <div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b>
           <small>${hora(p.ts)} · ${p.entrega === "lleva" ? "para llevar" : "lo pasa a buscar"}</small>
           ${etiquetaPedido(p.estado)}</div>
-        <b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b>
+        <b class="tnum">${$$(totalPedido(p))}</b>
         ${menu([
           p.estado === "nuevo" && ["Lo preparo", `estadoPedido('${p.id}','haciendo')`],
           p.estado === "haciendo" && ["Ya está listo", `estadoPedido('${p.id}','listo')`],
           ["Cancelar pedido", `seguro('¿Cancelar el pedido de ${esc(p.nombre).replace(/'/g, "")}?',()=>estadoPedido('${p.id}','cancelado'))`, true],
         ])}
       </div>
-      <p class="det">${esc((p.items || []).map(i => i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : "")).join("; "))}</p>
-      <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) + " · " : ""}${esc(p.telefono)}</p>
+      <p class="det">${esc(textoItems(p))}</p>
+      <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) + " · " : ""}${esc(p.telefono)}${p.ubic && /^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(p.ubic) ? ` · <a href="${esc(p.ubic)}" target="_blank" rel="noopener">Ver ubicación</a>` : ""}</p>
+      ${p.pago ? `<p class="det mute">Dice que paga con ${esc(String(p.pago).toLowerCase())}${p.titular ? " (transfiere " + esc(p.titular) + ")" : ""}${descPedido(p) ? " · " + descPedido(p) + "% off por la página" : ""}</p>` : ""}
       ${accionesPedido(p)}
     </div>`).join("")
     : `<p class="vacio">No hay pedidos esperando. Cuando entre uno, aparece acá solo.</p>`}
@@ -1476,12 +1478,12 @@ function vPedidos() {
   <h2>Entregados ${dia === HOY() ? "hoy" : "el " + lindo(dia)}</h2>
   ${hechos.length ? `<ul class="list">${hechos.sort((a, b) => b.ts - a.ts).map(p => `
     <li><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${hora(p.ts)}${p.pago ? " · " + esc(p.pago) : ""}</small></div>
-    <b class="tnum r">${$$((V.find(v => v.id === "ped_" + p.id) || {}).total ?? suma(itemsDelLocal(p), "p"))}</b></li>`).join("")}</ul>` : `<p class="vacio">Todavía ninguno.</p>`}
+    <b class="tnum r">${$$((V.find(v => v.id === "ped_" + p.id) || {}).total ?? totalPedido(p))}</b></li>`).join("")}</ul>` : `<p class="vacio">Todavía ninguno.</p>`}
 
   <details class="mas"><summary>Link para que los clientes pidan</summary>
     <div class="cuerpo">
       <p class="hint">Mandáselo por WhatsApp o pegalo en un cartel con código QR.</p>
-      <input readonly id="linkPedir" value="${location.origin + location.pathname.replace(/[^/]*$/, "")}pedir.html" onclick="this.select()">
+      <input readonly id="linkPedir" value="https://frigo-pedidos.github.io" onclick="this.select()">
       <button class="btn ghost" onclick="copiarLink(this)">Copiar el link</button>
     </div>
   </details>`;
@@ -1494,7 +1496,7 @@ const estadoPedido = (id, e) => D.guardar("pedidos", id, { estado: e }).catch(fa
 /* Delivery: el pedido sale con el cadete, él marca cómo le pagaron al entregarlo, y la venta
    entra a la caja recién cuando vuelve y rinde la plata (así el cierre del turno no da faltante). */
 function accionesPedido(p) {
-  const total = $$(suma(itemsDelLocal(p), "p")), fp = pagoPed[p.id] || "Efectivo";
+  const total = $$(totalPedido(p)), fp = pagoPed[p.id] || (PAGOS.includes(p.pago) ? p.pago : "Efectivo");
   // Un solo botón lleno por tarjeta: si el pedido sale con el cadete, cobrar acá queda como botón de borde.
   const cobrarAca = principal => `<div class="cobro-ped"><span>${p.entrega === "lleva" ? "Si lo entregan ustedes, ¿cómo pagó?" : "¿Cómo pagó?"}</span>
     <div class="seg">${PAGOS.map(f => `<button class="chip${f === fp ? " on" : ""}" aria-pressed="${f === fp}" onclick="pagoPed['${p.id}']='${f}';pintar()">${f}</button>`).join("")}</div>
@@ -1511,11 +1513,11 @@ const ciudad = "San Miguel de Tucumán";
 function pedidosDelCadete() {
   const mios = PD.filter(p => p.entrega === "lleva" && (p.estado === "encamino" || p.estado === "rendir")).sort((a, b) => a.ts - b.ts);
   const llevar = mios.filter(p => p.estado === "encamino"), rendir = mios.filter(p => p.estado === "rendir");
-  const efectivo = suma(rendir.filter(p => (p.pago || "Efectivo") === "Efectivo").map(p => ({ t: suma(itemsDelLocal(p), "p") })), "t");
+  const efectivo = suma(rendir.filter(p => (p.pago || "Efectivo") === "Efectivo").map(p => ({ t: totalPedido(p) })), "t");
   return `<h2>Para entregar</h2>
   ${llevar.length ? llevar.map(p => `<div class="card pedido">
-      <div class="cab-ped"><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc((p.items || []).map(i => i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : "")).join("; "))}</small></div>
-        <b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b></div>
+      <div class="cab-ped"><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc(textoItems(p))}</small></div>
+        <b class="tnum">${$$(totalPedido(p))}</b></div>
       <div class="row espacio-s">
         <a class="chip" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p.direccion || "") + ", " + ciudad)}" target="_blank" rel="noopener">Mapa: ${esc(p.direccion)}</a>
         ${p.telefono ? `<a class="chip" href="tel:${esc(String(p.telefono).replace(/[^\d+]/g, ""))}">Llamar</a>` : ""}</div>
@@ -1523,7 +1525,7 @@ function pedidosDelCadete() {
         ${PAGOS.map(f => `<button class="chip ok" onclick="entregoCadete('${p.id}','${f}')">${f}</button>`).join("")}</div>
     </div>`).join("") : `<p class="vacio">No tenés pedidos para llevar. Cuando el local te asigne uno, suena y aparece acá.</p>`}
   ${rendir.length ? `<h2>Para rendir en el local</h2><ul class="list">${rendir.map(p => `
-    <li><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc(p.pago || "Efectivo")}</small></div><b class="tnum">${$$(suma(itemsDelLocal(p), "p"))}</b></li>`).join("")}</ul>
+    <li><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${esc(p.pago || "Efectivo")}</small></div><b class="tnum">${$$(totalPedido(p))}</b></li>`).join("")}</ul>
     ${efectivo ? `<p class="hint">Tenés que entregar ${$$(efectivo)} en efectivo en la caja.</p>` : ""}` : ""}`;
 }
 function entregoCadete(id, pago) {
@@ -1533,6 +1535,21 @@ function entregoCadete(id, pago) {
 // Entregar un pedido lo convierte en venta, igual que una del mostrador.
 // Precio, costo y kilos salen SIEMPRE del menú del local, nunca de lo que mandó el cliente:
 // la página pública la puede tocar cualquiera.
+// Descuento por pedir por la página (config.js › descuentoApp), solo si el pedido es de esas fechas.
+// "2 x Palito de agua; 1/4 kg (Oreo)": los iguales se juntan.
+function textoItems(p) {
+  const m = new Map();
+  (p.items || []).forEach(i => { const t = i.n + (i.s && i.s.length ? " (" + i.s.join(", ") + ")" : ""); m.set(t, (m.get(t) || 0) + 1); });
+  return [...m].map(([t, n]) => (n > 1 ? n + " x " : "") + t).join("; ");
+}
+function descPedido(p) {
+  const d = window.FRIGO && window.FRIGO.descuentoApp;
+  return d && +p.desc > 0 && p.dia >= (d.desde || "") && p.dia <= d.hasta ? d.pct : 0;
+}
+function totalPedido(p) {
+  const t = suma(itemsDelLocal(p), "p"), pct = descPedido(p);
+  return t - (pct ? Math.round(t * pct / 100 / 100) * 100 : 0);
+}
 function itemsDelLocal(p) {
   return (Array.isArray(p.items) ? p.items : []).slice(0, 20).map(i => {
     const prod = P.find(x => x.nombre === i.n);
@@ -1544,7 +1561,7 @@ function itemsDelLocal(p) {
 async function entregarPedido(id, formaPago) {
   const p = PD.find(x => x.id === id);
   if (!p || p.estado === "entregado" || entregando.has(id)) return;
-  const items = itemsDelLocal(p), total = suma(items, "p");
+  const items = itemsDelLocal(p), lista = suma(items, "p"), total = totalPedido(p);
   if (items.some(i => i.desconocido)) { notificar("Hay un producto del pedido que ya no está en el menú: cobralo desde Vender."); return; }
   entregando.add(id); pintar();
   try {
@@ -1552,8 +1569,10 @@ async function entregarPedido(id, formaPago) {
     await D.guardar("ventas", "ped_" + id, {
       dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, pedido: String(p.numero || ""), turno: fichajeAbiertoDe(quienAtiende()),
       items: items.map(({ desconocido, ...i }) => i), total, costo: suma(items, "c"),
+      ...(lista !== total ? { descuento: lista - total } : {}),
     });
     await D.guardar("pedidos", id, { estado: "entregado", pago: formaPago });
+    if (typeof cliSumar === "function") cliSumar(p, total).catch(e => console.error("puntos", e));
     notificar("Pedido " + p.numero + " cobrado: " + $$(total) + (total !== p.total ? " (precio del menú actual)" : ""));
   } catch (e) { fallo(e); entregando.delete(id); }
   pintar();
@@ -1784,7 +1803,7 @@ function vFaltan() {
 
 // Más: secciones fijas. Cada pantalla va a una sola sección y aparece una sola vez.
 const GRUPO_MAS = { mov: "Plata", cerrar: "Plata", cierreshist: "Plata", cierresem: "Plata", proveedores: "Plata",
-  personal: "Equipo", horas: "Equipo", turno: "Equipo", pedidos: "Negocio", tablero: "Negocio", rep: "Negocio", prod: "Negocio", datos: "Ajustes" };
+  personal: "Equipo", horas: "Equipo", turno: "Equipo", pedidos: "Negocio", clientes: "Negocio", tablero: "Negocio", rep: "Negocio", prod: "Negocio", datos: "Ajustes" };
 const ORDEN_MAS = ["mov", "cerrar", "cierreshist", "cierresem", "proveedores", "turno", "horas", "personal", "pedidos", "tablero", "rep", "prod", "datos"];
 function vMas() {
   const todos = [
@@ -2650,6 +2669,7 @@ const ICONOS = {
   sabores: '<path d="M7 10a5 5 0 0 1 10 0"/><path d="M6.5 10h11L12 21z"/>',
   pedidos: '<path d="M5.5 8.5h13l-1 11.5h-11l-1-11.5Z"/><path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"/>',
   cierre: '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10.5h17"/><path d="M15.5 15h2"/>',
+  clientes: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.6a5.5 5.5 0 0 1 3 4.9"/>',
   tablero: '<path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5v-10M17 16.5v-7"/>',
   proveedores: '<path d="M3.5 6.5h10v9.5h-10z"/><path d="M13.5 10h4l3 3.2V16h-7"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   mas: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
@@ -2663,6 +2683,7 @@ const SECCIONES = [
   { v: "sabores", t: "Sabores", ic: "sabores", barra: 4, o: 3 },
   { v: "turno", t: "Turno", ic: "turno", o: 4 },
   { v: "pedidos", t: "Pedidos", ic: "pedidos", o: 5, pin: `<span class="pin" id="pinP" hidden></span>` },
+  { v: "clientes", t: "Clientes", ic: "clientes", o: 5.5 },
   { v: "cerrar", t: "Cierre del día", ic: "cierre", o: 6 },
   { sep: true, o: 7 },
   { v: "tablero", t: "Tablero", ic: "tablero", o: 8, dueno: true },

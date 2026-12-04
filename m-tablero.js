@@ -582,6 +582,7 @@ function tabVista() {
       ${tabBloqueGastos(s, r)}
       ${tabBloqueFaltantes(r)}
       ${tabBloqueEquipo(r)}
+      ${typeof cliBloqueTablero === "function" ? cliBloqueTablero(r) : ""}
       <section class="card tab-c tab-noimp"><h3>Descargar</h3><p class="hint">Planillas para abrir en Excel, o el tablero en papel o PDF.</p>
         <div class="tab-acc"><button class="chip" onclick="tabExportar('ventas')">Ventas (una fila por venta)</button>
         <button class="chip" onclick="tabExportar('dias')">Resumen por día</button>

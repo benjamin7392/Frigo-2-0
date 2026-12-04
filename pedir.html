@@ -129,6 +129,18 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .cerrado .dir{font-size:20px;font-weight:600;margin:0 0 18px}
 .cerrado .grande{text-decoration:none;margin-bottom:22px}
 .lema{color:#f99ccf;font-weight:600;margin-top:28px}
+.puntos{background:var(--surf);border-radius:var(--r1);padding:14px 16px;margin:0 0 18px;box-shadow:inset 0 0 0 1px var(--line)}
+.puntos summary{list-style:none;cursor:pointer;display:grid;gap:2px}
+.puntos summary::-webkit-details-marker{display:none}
+.puntos summary span{font-size:14px;color:var(--mute)}
+.puntos summary b{font-size:20px;color:#ffd34d}
+.puntos summary small{font-size:13px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.puntos[open] summary small{text-decoration:none}
+.puntos ul{list-style:none;padding:0;margin:12px 0 8px}
+.puntos li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.puntos li b{white-space:nowrap}
+.puntos li.ya{color:#ffd34d}
+.puntos li.ya b:after{content:" ✓"}
 </style>
 </head>
 <body>
@@ -149,13 +161,26 @@ const HOY = () => { const d = new Date(Date.now() - 6 * 3600000); return d.getFu
 
 let bd = null, P = [], S = [], agotados = [];
 // 5.4: carrito. Se pueden sumar varios productos (con cantidad), cada pote con sus gustos.
-// El pedido sale como ticket por WhatsApp al número del local; no se guarda nada en la nube.
+// El pedido sale como ticket por WhatsApp y también queda en la app del local (Pedidos) para cobrarlo y sumar puntos.
 const PASOS = 3;
 const GRUPOS = ["Helados", "Achilata", "Palitos", "Premium", "Tortas", "Promos", "Otros"];
 let paso = "armar", ultimoPaso = null;
 let carrito = [];            // { k, id, n, p, c, s:[] }  k = clave de la línea
 let armando = null, sabores = [];   // producto al que se le están eligiendo gustos
-let datos = { nombre: "", direccion: "", referencia: "", pago: "", titular: "" };
+let datos = { nombre: "", direccion: "", referencia: "", pago: "", titular: "", cel: "" };
+// Puntos: el celular del cliente queda identificado con un "token" guardado en el navegador (sin usuario ni clave).
+// Si entra con el link que le manda el local (?t=…), queda guardado en este celular.
+const PTS = Object.assign({ cadaPesos: 100, multiplicador: [[3, 2], [7, 1.5], [14, 1.2]], premios: [] }, (window.FRIGO && window.FRIGO.puntos) || {});
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const leerLocal = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+let token = (() => {
+  const u = new URLSearchParams(location.search).get("t") || "";
+  if (/^[A-Za-z0-9]{16,40}$/.test(u)) { guardarLocal("frigoToken", u); history.replaceState(null, "", location.pathname); return u; }
+  const t = leerLocal("frigoToken"); return /^[A-Za-z0-9]{16,40}$/.test(t) ? t : "";
+})();
+let tarjeta = null;                         // { nombre, puntos, ultima, ultimaDia } cuando el local ya le sumó puntos
+let pedido = null;                          // { id, numero, enviado } del pedido que se está por mandar
+datos.cel = leerLocal("frigoCel"); datos.nombre = leerLocal("frigoNombre");
 // Interruptor del delivery (lo abren y cierran en la app del local). null = todavía no se sabe.
 let dlv = null, dlvSinPermiso = false;
 const abierto = () => dlvSinPermiso || !!(dlv && dlv.abierto && Date.now() < (dlv.hasta || 0));
@@ -188,6 +213,7 @@ function pintar() {
     h += nPaso(1) + `<h1>Armá tu pedido</h1>
       <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
     if (descActivo()) h += `<p class="promo"><b>${DESC.pct}% off</b> pidiendo por acá, hasta el ${finDesc()}. Se descuenta solo del total.</p>`;
+    h += bloquePuntos();
     if (carrito.length) h += resumenCarrito();
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
     const vis = P.filter(p => p.linea !== "Extras");
@@ -225,6 +251,9 @@ function pintar() {
       <div class="pagos" role="group" aria-labelledby="tPago">
         ${["Efectivo", "Transferencia"].map(f => `<button class="op${datos.pago === f ? " on" : ""}" aria-pressed="${datos.pago === f}" onclick="pagar('${f}')"><b>${f}</b><span class="tic"></span></button>`).join("")}
       </div>
+      <label class="etq espacio" for="cel">Tu celular <span class="opc">(para sumar puntos)</span></label>
+      <input id="cel" type="tel" inputmode="tel" value="${esc(datos.cel)}" placeholder="Ej: 381 4164185" autocomplete="tel" maxlength="20" oninput="datos.cel=this.value;revisar()">
+      <p class="ayuda chico">Con código de área, sin 0 y sin 15.</p>
       ${datos.pago === "Transferencia" ? `<label class="etq espacio" for="tit">Nombre y apellido de quien transfiere</label>
       <input id="tit" value="${esc(datos.titular)}" placeholder="Como figura en la cuenta" autocomplete="name" maxlength="60" oninput="datos.titular=this.value;revisar()">
       <p class="ayuda chico">Es obligatorio: así sabemos que la transferencia es tuya.</p>` : ""}
@@ -235,7 +264,8 @@ function pintar() {
     h += nPaso(3) + `<h1>Tu pedido</h1>
       <p class="ayuda">Revisalo y mandalo. Se abre WhatsApp con el pedido ya escrito: solo tocá <b>Enviar</b>.</p>
       <pre class="ticket">${esc(ticket())}</pre>
-      ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>`
+      <p class="promo">Con este pedido sumás <b>${puntosDelPedido()} puntos</b> cuando lo cobremos.</p>
+      ${whatsapp() ? `<a class="grande wa" href="${linkWhatsApp()}" target="_blank" rel="noopener" onclick="guardarPedido()">Enviar pedido por WhatsApp</a>`
         : `<p class="aviso">Falta cargar el WhatsApp del local.</p>`}
       <button class="atras" onclick="volver()">Cambiar algo</button>`;
   }
@@ -308,8 +338,15 @@ function tocarGusto(i) {
 
 // Nombre y apellido: al menos dos palabras.
 const titularOk = () => datos.titular.trim().split(/\s+/).filter(w => w.length > 1).length >= 2;
+// Celular de 10 números (código de área + número), sin 0, sin 15 y sin +54 9.
+function celular(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.startsWith("549")) d = d.slice(3); else if (d.startsWith("54")) d = d.slice(2);
+  if (d.startsWith("0")) d = d.slice(1);
+  return d.length === 10 ? d : "";
+}
 const completo = () => datos.nombre.trim().length > 1 && datos.direccion.trim().length > 3 && !!datos.pago
-  && (datos.pago !== "Transferencia" || titularOk());
+  && !!celular(datos.cel) && (datos.pago !== "Transferencia" || titularOk());
 function revisar() { if ($("#pieBtn")) $("#pieBtn").disabled = !completo(); }
 function pagar(f) { datos.pago = f; pintar(); if (f === "Transferencia" && !titularOk()) { const t = $("#tit"); if (t) t.focus(); } }
 
@@ -320,12 +357,16 @@ function siguiente() {
     armando = null; sabores = []; paso = "armar";
     avisoCorto("Agregado al pedido");
   } else if (paso === "armar") { if (!carrito.length) return; paso = "datos"; }
-  else if (paso === "datos") { if (!completo()) return; paso = "ticket"; }
+  else if (paso === "datos") {
+    if (!completo()) return;
+    if (!pedido) pedido = { id: bd ? bd.collection("pedidos").doc().id : "", numero: Math.floor(1000 + Math.random() * 9000), enviado: false };
+    paso = "ticket";
+  }
   pintar();
 }
 function volver() {
   if (paso === "datos") paso = "armar";
-  else if (paso === "ticket") paso = "datos";
+  else if (paso === "ticket") { paso = "datos"; if (pedido && pedido.enviado) pedido = null; }
   pintar();
 }
 // Número de WhatsApp del local (en config.js), con formato internacional: 549 + área + número.
@@ -339,7 +380,7 @@ function ticket() {
     x.s.forEach(s => lineas.push("   - " + s));
   });
   return [
-    "PEDIDO FRIGO",
+    "PEDIDO FRIGO" + (pedido ? " N° " + pedido.numero : ""),
     pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + "  " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + " hs",
     RAYA, ...lineas, RAYA,
     ...(descActivo() ? ["Subtotal: " + $$(total()), "Descuento " + DESC.pct + "% pedido por la app: -" + $$(descuento())] : []),
@@ -349,6 +390,7 @@ function ticket() {
     "Dirección: " + lim(datos.direccion),
     ...(lim(datos.referencia) ? ["Referencia: " + lim(datos.referencia)] : []),
     ...(ubic ? ["Ubicación exacta: " + linkMapa()] : []),
+    "Celular: " + celular(datos.cel),
     "Pago: " + datos.pago,
     ...(datos.pago === "Transferencia" ? ["Transfiere: " + lim(datos.titular)] : []),
     RAYA,
@@ -381,6 +423,49 @@ function pedirUbicacion() {
       avisoCorto(err && err.code === 1 ? "No diste permiso. Igual podés pedir con la dirección." : "No pudimos ubicarte. Fijate que la ubicación del celular esté activada, o pedí con la dirección."); },
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 }
+/* ---------- puntos ---------- */
+function multiplicador() {
+  if (!tarjeta || !tarjeta.ultima || tarjeta.ultimaDia === HOY()) return 1;
+  const dias = (Date.now() - tarjeta.ultima) / 86400000;
+  for (const [d, m] of PTS.multiplicador) if (dias <= d) return m;
+  return 1;
+}
+const puntosDelPedido = () => Math.round(Math.floor(aPagar() / 100 / PTS.cadaPesos) * multiplicador());
+function bloquePuntos() {
+  if (!PTS.premios.length) return "";
+  const pts = tarjeta ? +tarjeta.puntos || 0 : 0, prox = PTS.premios.find(p => p[1] > pts);
+  const m = multiplicador();
+  return `<details class="puntos"><summary>
+      ${tarjeta ? `<span>Hola ${esc(tarjeta.nombre || "")}, tenés</span><b>${pts.toLocaleString("es-AR")} puntos</b>`
+        : `<span>Sumá puntos con cada pedido</span><b>y canjealos por helado</b>`}
+      <small>${tarjeta && m > 1 ? "Si pedís hoy, tus puntos valen ×" + String(m).replace(".", ",") + ". " : ""}${prox ? (tarjeta ? "Te faltan " + (prox[1] - pts) + " para " + esc(prox[0]) + "." : "") : "¡Ya podés canjear el premio más grande!"} Ver premios</small></summary>
+    <ul>${PTS.premios.map(([n, p]) => `<li class="${pts >= p ? "ya" : ""}"><span>${esc(n)}</span><b>${p.toLocaleString("es-AR")}</b></li>`).join("")}</ul>
+    <p class="ayuda chico">1 punto cada $${PTS.cadaPesos} que pagás. Si volvés rápido, valen más: ${PTS.multiplicador.map(([d, x]) => "hasta " + d + " día" + (d > 1 ? "s" : "") + " ×" + String(x).replace(".", ",")).join(", ")}. Los premios se canjean en el local.${PTS.prueba ? " (Puntos de prueba.)" : ""}</p>
+  </details>`;
+}
+function escucharTarjeta() {
+  if (!bd || !token) return;
+  try { bd.collection("tarjetas").doc(token).onSnapshot(d => { tarjeta = d.exists ? d.data() : null; pintar(); }, () => {}); } catch (e) {}
+}
+// Al tocar "Enviar por WhatsApp" el pedido también queda en la app del local (para cobrarlo y sumar puntos).
+function guardarPedido() {
+  if (!bd || !pedido || pedido.enviado || !pedido.id) return;
+  if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join(""); guardarLocal("frigoToken", token); escucharTarjeta(); }
+  guardarLocal("frigoCel", celular(datos.cel)); guardarLocal("frigoNombre", datos.nombre.trim());
+  pedido.enviado = true;
+  const items = [];
+  carrito.forEach(x => { for (let k = 0; k < x.c && items.length < 20; k++) items.push({ n: x.n, p: x.p, s: x.s.slice(0, 6) }); });
+  const lim = (s, n) => String(s || "").trim().replace(/\s+/g, " ").slice(0, n);
+  const ref = lim(datos.referencia, 60);
+  bd.collection("pedidos").doc(pedido.id).set({
+    id: pedido.id, numero: pedido.numero, dia: HOY(), ts: Date.now(), estado: "nuevo",
+    uid: firebase.auth().currentUser.uid,
+    nombre: lim(datos.nombre, 60), telefono: celular(datos.cel), entrega: "lleva",
+    direccion: lim(lim(datos.direccion, 110) + (ref ? " (" + ref + ")" : ""), 120),
+    items, total: aPagar(), pago: datos.pago, titular: datos.pago === "Transferencia" ? lim(datos.titular, 60) : "",
+    ubic: ubic ? linkMapa() : "", token, desc: descActivo() ? DESC.pct : 0,
+  }).catch(e => console.warn("pedido", e));
+}
 function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(ticket()); }
 
 function avisoCorto(t) {
@@ -405,6 +490,7 @@ function avisoCorto(t) {
     // Delivery abierto o cerrado, en vivo. Si las reglas todavía no lo permiten, la página queda abierta como antes.
     bd.collection("estado").doc("delivery").onSnapshot(d => { dlv = d.exists ? d.data() : { abierto: false }; pintar(); },
       () => { dlvSinPermiso = true; pintar(); });
+    escucharTarjeta();
     // A la hora de cierre se cierra sola, aunque nadie toque nada.
     setInterval(() => { if (dlv && dlv.abierto && Date.now() >= dlv.hasta) pintar(); }, 30000);
     bd.collection("sabores").onSnapshot(s => {

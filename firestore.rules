@@ -108,6 +108,11 @@ service cloud.firestore {
     match /privado/{id}     { allow read, write: if dueno(); }
     // 5.7: interruptor del delivery (un solo documento, estado/delivery). Lo lee la página de pedidos;
     // lo abren y cierran quienes venden.
+    // Puntos de los clientes de la página de pedidos. Solo el equipo suma y canjea.
+    match /clientes/{id}  { allow read, write: if vende() && idOk(id); }
+    match /movpuntos/{id} { allow read, create: if vende() && idOk(id); allow update, delete: if dueno(); }
+    // Lo que ve el cliente (nombre y puntos), con el código de su link. Se puede leer una, nunca listar.
+    match /tarjetas/{id}  { allow get: if entro(); allow list: if false; allow write: if vende() && idOk(id); }
     match /estado/{id} {
       allow read: if entro();
       allow write: if vende() && id == 'delivery'
@@ -120,7 +125,12 @@ service cloud.firestore {
       // El equipo (cadete incluido, para ver a dónde llevar) y el cliente, solo el suyo.
       allow read: if personal() || (entro() && resource.data.uid == request.auth.uid);
       allow create: if dueno() || (entro()
-        && request.resource.data.keys().hasOnly(['id', 'numero', 'dia', 'ts', 'estado', 'uid', 'nombre', 'telefono', 'entrega', 'direccion', 'items', 'total'])
+        && request.resource.data.keys().hasOnly(['id', 'numero', 'dia', 'ts', 'estado', 'uid', 'nombre', 'telefono', 'entrega', 'direccion', 'items', 'total', 'pago', 'titular', 'ubic', 'token', 'desc'])
+        && request.resource.data.get('pago', '') in ['', 'Efectivo', 'Transferencia']
+        && request.resource.data.get('titular', '') is string && request.resource.data.get('titular', '').size() <= 60
+        && request.resource.data.get('ubic', '') is string && request.resource.data.get('ubic', '').size() <= 80
+        && request.resource.data.get('token', '') is string && request.resource.data.get('token', '').size() <= 40
+        && request.resource.data.get('desc', 0) is int && request.resource.data.get('desc', 0) <= 50
         && request.resource.data.id == id && idOk(id)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.estado == 'nuevo'

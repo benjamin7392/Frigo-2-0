@@ -703,7 +703,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.8";
+const VERSION = "5.9";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -2934,6 +2934,8 @@ async function encender() {
         yo = u;
         pararSeguimiento();
         if (!u) { clearInterval(relojVivo); pantallaIngreso(); return; }
+        // Una sesión de cliente (la página de pedidos entra sin usuario) no sirve acá: se cierra y aparece el ingreso.
+        if (u.isAnonymous || !u.email) { yo = null; auth.signOut().catch(() => pantallaIngreso()); return; }
         const f = ficha(u.email);
         quien = f ? f.nombre : (u.email || "").split("@")[0];
         rol = f ? f.rol : "empleado";

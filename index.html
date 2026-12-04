@@ -688,6 +688,7 @@ textarea{min-height:120px;line-height:1.45}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <!-- Módulos: cada uno se registra en FRIGO_MOD; el núcleo (abajo) los integra al arrancar. -->
 <script>window.FRIGO_MOD = [];</script>
+<script src="m-delivery.js"></script>
 <script src="m-turno.js"></script>
 <script src="m-stock.js"></script>
 <script src="m-proveedores.js"></script>
@@ -702,7 +703,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.6";
+const VERSION = "5.7";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -1276,6 +1277,7 @@ function vHoy() {
 
   // 2) avisos a lo ancho: pedidos nuevos, stock, menú sin precios
   const zAvisos = [
+    hoyEs ? hoyDe("delivery") : "",
     nvs && puedeVender() ? `<div class="urgente pend" role="button" tabindex="0" onclick="ir('pedidos')" onkeydown="if(event.key==='Enter')ir('pedidos')">
       ${nvs} pedido${nvs > 1 ? "s" : ""} nuevo${nvs > 1 ? "s" : ""} esperando <u>Ver</u></div>` : "",
     conStock ? hoyDe("stock") : cr.length ? `<div class="urgente" role="button" tabindex="0" onclick="ir('faltan')" onkeydown="if(event.key==='Enter')ir('faltan')">Sin stock: ${esc(listar(cr.map(x => x[0]), 3))} <u>Ver</u></div>` : "",
@@ -1286,7 +1288,7 @@ function vHoy() {
   ].join("").trim();
 
   // 3) turno (lo arma m-turno.js) y transferencias esperando
-  const otros = MODS.filter(m => m.hoy && !["stock", "turno"].includes(m.nombre)).map(m => hoyDe(m.nombre)).join("");
+  const otros = MODS.filter(m => m.hoy && !["stock", "turno", "delivery"].includes(m.nombre)).map(m => hoyDe(m.nombre)).join("");
   const zTurno = ((conTurno ? hoyDe("turno") : tarjetaFichaje()) + otros + tarjetaViaje() + (hoyEs && puedeVender() ? tarjetaTurno() : "")).trim();
   const zTransf = (hoyEs ? tarjetaTransferencias() : "").trim();
   // Zonas fijas: [día | caja] / [avisos a lo ancho] / [turno | transferencias]. Solo las que tienen algo.

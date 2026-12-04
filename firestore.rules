@@ -106,6 +106,13 @@ service cloud.firestore {
     // Resúmenes por día para el tablero y tarifas del personal: solo el dueño.
     match /resumenes/{id}   { allow read, write: if dueno(); }
     match /privado/{id}     { allow read, write: if dueno(); }
+    // 5.7: interruptor del delivery (un solo documento, estado/delivery). Lo lee la página de pedidos;
+    // lo abren y cierran quienes venden.
+    match /estado/{id} {
+      allow read: if entro();
+      allow write: if vende() && id == 'delivery'
+        && request.resource.data.abierto is bool && request.resource.data.hasta is number;
+    }
 
     // Pedidos de clientes: el cliente crea el suyo y ve solo el suyo, con forma controlada.
     // El precio que manda el cliente NO se usa: la app del local cobra con su propio menú.

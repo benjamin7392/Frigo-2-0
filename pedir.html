@@ -120,6 +120,11 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .promo b{color:#ffb3d6}
 .lin.desc span,.lin.desc b{color:#ffb3d6}
 .lin .tnum{white-space:nowrap}
+.cerrado{text-align:center;padding:12px 0}
+.cerrado h1{margin-bottom:12px}
+.cerrado .dir{font-size:20px;font-weight:600;margin:0 0 18px}
+.cerrado .grande{text-decoration:none;margin-bottom:22px}
+.lema{color:#f99ccf;font-weight:600;margin-top:28px}
 </style>
 </head>
 <body>
@@ -147,6 +152,9 @@ let paso = "armar", ultimoPaso = null;
 let carrito = [];            // { k, id, n, p, c, s:[] }  k = clave de la línea
 let armando = null, sabores = [];   // producto al que se le están eligiendo gustos
 let datos = { nombre: "", direccion: "", referencia: "", pago: "" };
+// Interruptor del delivery (lo abren y cierran en la app del local). null = todavía no se sabe.
+let dlv = null, dlvSinPermiso = false;
+const abierto = () => dlvSinPermiso || !!(dlv && dlv.abierto && Date.now() < (dlv.hasta || 0));
 let ubic = null, buscandoUbic = false;   // { lat, lng, acc } de la ubicación exacta (opcional)
 let kSig = 1;
 
@@ -167,6 +175,9 @@ function pintar() {
   const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
   let pie = false, txtBtn = "Seguir", puede = false, txtPie = "", totPie = aPagar();
   const nPaso = n => `<p class="paso">Paso ${n} de ${PASOS}</p>`;
+
+  if (dlv === null && !dlvSinPermiso) { a.innerHTML = h + `<p class="ayuda">Abriendo…</p>`; $("#pie").hidden = true; return; }
+  if (!abierto()) { a.innerHTML = h + pantallaCerrado(); $("#pie").hidden = true; ultimoPaso = "cerrado"; return; }
 
   if (paso === "armar") {
     h += nPaso(1) + `<h1>Armá tu pedido</h1>
@@ -226,6 +237,17 @@ function pintar() {
   if (pie) { $("#pieTot").textContent = $$(totPie); $("#pieBtn").textContent = txtBtn; $("#pieBtn").disabled = !puede;
     $("#pieTxt").textContent = txtPie; }
   if (paso !== ultimoPaso) { window.scrollTo(0, 0); ultimoPaso = paso; }
+}
+
+function pantallaCerrado() {
+  const dir = (window.FRIGO && window.FRIGO.direccion) || "";
+  return `<div class="cerrado">
+    <h1>Ahora estamos sin delivery</h1>
+    <p class="ayuda">Pasá por el local a hacer tu pedido${dir ? ":" : "."}</p>
+    ${dir ? `<p class="dir">${esc(dir)}</p>
+    <a class="grande" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir + ", Tucumán")}" target="_blank" rel="noopener">Cómo llegar</a>` : ""}
+    <p class="ayuda chico">Cuando volvamos a tomar pedidos, esta página se abre sola.</p>
+    <p class="lema">Somos originales, somos Frigo</p></div>`;
 }
 
 function filaProducto(p) {
@@ -365,6 +387,11 @@ function avisoCorto(t) {
       P = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(p => p.precio > 0).sort((a, b) => (a.ord || 0) - (b.ord || 0));
       pintar();
     });
+    // Delivery abierto o cerrado, en vivo. Si las reglas todavía no lo permiten, la página queda abierta como antes.
+    bd.collection("estado").doc("delivery").onSnapshot(d => { dlv = d.exists ? d.data() : { abierto: false }; pintar(); },
+      () => { dlvSinPermiso = true; pintar(); });
+    // A la hora de cierre se cierra sola, aunque nadie toque nada.
+    setInterval(() => { if (dlv && dlv.abierto && Date.now() >= dlv.hasta) pintar(); }, 30000);
     bd.collection("sabores").onSnapshot(s => {
       S = s.docs.map(d => ({ ...d.data(), id: d.id }));
       // Mismo criterio que la app del local: una vez que el dueño cargó el stock, todo sabor

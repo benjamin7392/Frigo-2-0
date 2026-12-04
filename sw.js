@@ -5,9 +5,9 @@
    - Cuando hay un sw.js nuevo se activa solo; la página decide cuándo recargar (nunca a mitad de una venta).
    IMPORTANTE al publicar: cambiar V (acá) y VERSION (en index.html). Sin ese cambio los celulares
    ven la versión nueva recién en la apertura siguiente, en vez de actualizarse solos. */
-const V = "frigo-v5.6";
+const V = "frigo-v5.7";
 const CASA = ["./", "index.html", "config.js", "pedir.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo.png", "logo-azul.png",
-  "m-turno.js", "m-stock.js", "m-proveedores.js", "m-tablero.js", "m-cierre.js", "m-sabores.js"];
+  "m-delivery.js", "m-turno.js", "m-stock.js", "m-proveedores.js", "m-tablero.js", "m-cierre.js", "m-sabores.js"];
 const FUERA = ["fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com"];
 // Mismo número de versión que usa index.html para cargar Firebase. Se guarda para que arranque sin internet.
 const FIREBASE = ["app-compat", "auth-compat", "firestore-compat"].map(n => "https://www.gstatic.com/firebasejs/10.14.1/firebase-" + n + ".js");

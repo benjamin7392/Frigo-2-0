@@ -6,6 +6,8 @@
 window.FRIGO = {
   // WhatsApp del local para los pedidos del link: 549 + código de área + número, sin 0 ni 15.
   whatsapp: "5493814164185",
+  // Dirección del local: la muestra la página de pedidos cuando el delivery está cerrado.
+  direccion: "Juan Urbanc 45, Trancas",
   // Envíos a domicilio y GPS del reparto. Apagados: los pedidos son para pasar a buscar.
   envios: false,
   gps: false,

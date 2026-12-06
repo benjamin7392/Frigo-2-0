@@ -26,8 +26,11 @@ const cliPuntos = (totalCent, mult) => Math.round(Math.floor(pesos(totalCent) / 
 const cliPrimerNombre = n => String(n || "").trim().split(/\s+/)[0].slice(0, 30);
 const cliMesDesde = () => HOY().slice(0, 8) + "01";
 
+// Lo que ve el cliente en la página de pedidos: una por cada celular suyo (token) y una por su número ("c" + celular),
+// así ve sus puntos aunque pida desde otro teléfono. Solo el nombre de pila y los puntos.
 function cliTarjetas(c) {
-  (c.tokens || []).forEach(t => D.guardar("tarjetas", t, { nombre: cliPrimerNombre(c.nombre), puntos: c.puntos, ultima: c.ultima || 0, ultimaDia: c.ultimaDia || "" }));
+  const t = { nombre: cliPrimerNombre(c.nombre), puntos: c.puntos, ultima: c.ultima || 0, ultimaDia: c.ultimaDia || "" };
+  [...(c.tokens || []), "c" + c.tel].forEach(id => D.guardar("tarjetas", id, t));
 }
 
 /* ---------- sumar puntos ----------
@@ -266,6 +269,9 @@ window.FRIGO_MOD.push({
   cols: { clientes: {}, movpuntos: { ventana: 62 }, tarjetas: { escuchar: false } },
   destinos: { clientes: x => { CL = x; cliListo.cl = true; }, movpuntos: x => { MV = x; cliListo.mv = true; setTimeout(() => cliRevisarPedidos(), 500); } },
   alEncender: () => {
+    // Si la nube no deja leer los clientes, las reglas de Firebase no están al día: se avisa en Clientes.
+    if (enNube() && puedeVender()) firebase.firestore().collection("clientes").limit(1).get()
+      .catch(e => { if (cliEsPermiso(e)) { cliSinReglas = true; if (vista === "clientes") pintar(); } });
     clearInterval(window.cliReloj);
     window.cliReloj = setInterval(() => cliRevisarPedidos(), 15000);
     setTimeout(() => { cliRevisarPedidos(); cliRepasar(); }, 4000);

@@ -149,6 +149,20 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .pts-card small{font-size:14px;color:var(--mute)}
 .enviado .puntos{text-align:left}
 .enviado .grande{margin-top:4px}
+.pfrigo{background:linear-gradient(160deg,#0b3d72,#002e5a);border-radius:18px;padding:16px 18px;margin:0 0 20px;display:grid;gap:4px;box-shadow:inset 0 0 0 2px #ffd34d}
+.pf-tit{font-size:14px;font-weight:600;color:#ffd34d}
+.pf-num{font-size:44px;line-height:1.05;font-weight:700;color:#fff}
+.pf-x{justify-self:start;background:#f99ccf;color:#002e5a;font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px;margin:2px 0}
+.pf-barra{height:10px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden;margin:6px 0 2px}
+.pf-barra i{display:block;height:100%;background:#ffd34d;border-radius:999px}
+.pfrigo small{font-size:14px;color:#dbe6f3}
+.pf-txt{margin:2px 0 6px;font-size:15px;color:#dbe6f3}
+.pf-fila{display:flex;gap:8px}
+.pf-fila input{flex:1;min-width:0;padding:12px 14px;font-size:16px}
+.pf-fila button{flex:none;border:0;border-radius:12px;background:#ffd34d;color:#002e5a;font-weight:700;font-size:16px;padding:0 18px;min-height:48px}
+.puntos.chico{background:none;box-shadow:none;padding:0;margin:4px 0 0}
+.puntos.chico summary small{color:#ffd34d}
+.puntos.chico li{border-color:rgba(255,255,255,.15)}
 </style>
 </head>
 <body>
@@ -218,10 +232,9 @@ function pintar() {
   if (!abierto()) { a.innerHTML = h + pantallaCerrado(); $("#pie").hidden = true; ultimoPaso = "cerrado"; return; }
 
   if (paso === "armar") {
-    h += nPaso(1) + `<h1>Armá tu pedido</h1>
+    h += tarjetaFrigo() + nPaso(1) + `<h1>Armá tu pedido</h1>
       <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
     if (descActivo()) h += `<p class="promo"><b>${DESC.pct}% off</b> pidiendo por acá, hasta el ${finDesc()}. Se descuenta solo del total.</p>`;
-    h += bloquePuntos();
     if (carrito.length) h += resumenCarrito();
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
     const vis = P.filter(p => p.linea !== "Extras");
@@ -452,27 +465,65 @@ function multiplicador() {
   return 1;
 }
 const puntosDelPedido = () => Math.round(Math.floor(aPagar() / 100 / PTS.cadaPesos) * multiplicador());
-function bloquePuntos() {
+function bloquePuntos(chico) {
   if (!PTS.premios.length) return "";
   const pts = tarjeta ? +tarjeta.puntos || 0 : 0, prox = PTS.premios.find(p => p[1] > pts);
   const m = multiplicador();
-  return `<details class="puntos"><summary>
+  return `<details class="puntos${chico ? " chico" : ""}"><summary>${chico ? `<small>Ver los premios</small>` : `
       ${tarjeta ? `<span>Hola ${esc(tarjeta.nombre || "")}, tenés</span><b>${pts.toLocaleString("es-AR")} puntos</b>`
         : `<span>Sumá puntos con cada pedido</span><b>y canjealos por helado</b>`}
-      <small>${tarjeta && m > 1 ? "Si pedís hoy, tus puntos valen ×" + String(m).replace(".", ",") + ". " : ""}${prox ? (tarjeta ? "Te faltan " + (prox[1] - pts) + " para " + esc(prox[0]) + "." : "") : "¡Ya podés canjear el premio más grande!"} Ver premios</small></summary>
+      <small>${tarjeta && m > 1 ? "Si pedís hoy, tus puntos valen ×" + String(m).replace(".", ",") + ". " : ""}${prox ? (tarjeta ? "Te faltan " + (prox[1] - pts) + " para " + esc(prox[0]) + "." : "") : "¡Ya podés canjear el premio más grande!"} Ver premios</small>`}</summary>
     <ul>${PTS.premios.map(([n, p]) => `<li class="${pts >= p ? "ya" : ""}"><span>${esc(n)}</span><b>${p.toLocaleString("es-AR")}</b></li>`).join("")}</ul>
     <p class="ayuda chico">1 punto cada $${PTS.cadaPesos} que pagás. Si volvés rápido, valen más: ${PTS.multiplicador.map(([d, x]) => "hasta " + d + " día" + (d > 1 ? "s" : "") + " ×" + String(x).replace(".", ",")).join(", ")}. Los premios se canjean en el local.${PTS.prueba ? " (Puntos de prueba.)" : ""}</p>
   </details>`;
 }
+// Lo primero que ve el cliente: sus Puntos Frigo. Si este celular no sabe quién es, se los busca con su número.
+let buscandoPts = false, sinPts = false;
+function tarjetaFrigo() {
+  if (!PTS.premios.length) return "";
+  if (!tarjeta) {
+    const cel = celular(leerLocal("frigoCel"));
+    if (cel && !sinPts) return `<section class="pfrigo"><span class="pf-tit">Puntos Frigo</span><b class="pf-num">…</b><small>Buscando tus puntos</small></section>`;
+    return `<section class="pfrigo">
+      <span class="pf-tit">Puntos Frigo</span>
+      <p class="pf-txt">${sinPts ? "Con ese número todavía no tenés puntos. ¡Sumás con este pedido!" : "Sumá puntos con cada pedido y canjealos por helado. ¿Ya pediste antes? Mirá tus puntos:"}</p>
+      <div class="pf-fila"><input id="ptsCel" type="tel" inputmode="tel" placeholder="Tu celular (ej. 381 4164185)" autocomplete="tel" onkeydown="if(event.key==='Enter')verPuntos()">
+        <button onclick="verPuntos()" ${buscandoPts ? "disabled" : ""}>${buscandoPts ? "…" : "Ver"}</button></div>
+      ${bloquePuntos(true)}
+    </section>`;
+  }
+  const pts = +tarjeta.puntos || 0, prox = PTS.premios.find(p => p[1] > pts), ant = [...PTS.premios].reverse().find(p => p[1] <= pts);
+  const m = multiplicador(), avance = prox ? Math.round(pts / prox[1] * 100) : 100;
+  return `<section class="pfrigo con">
+    <span class="pf-tit">Hola ${esc(tarjeta.nombre || "")}, tus Puntos Frigo</span>
+    <b class="pf-num">${pts.toLocaleString("es-AR")}</b>
+    ${m > 1 ? `<span class="pf-x">Si pedís hoy, tus puntos valen ×${String(m).replace(".", ",")}</span>` : ""}
+    <div class="pf-barra" role="progressbar" aria-valuenow="${avance}" aria-valuemin="0" aria-valuemax="100"><i style="width:${avance}%"></i></div>
+    <small>${prox ? "Te faltan " + (prox[1] - pts).toLocaleString("es-AR") + " para " + esc(prox[0]) : "¡Ya podés canjear el premio más grande!"}${ant ? ". Ya podés canjear " + esc(ant[0]) + " en el local" : ""}.</small>
+    ${bloquePuntos(true)}
+  </section>`;
+}
+function verPuntos() {
+  const cel = celular(($("#ptsCel") || {}).value);
+  if (!cel) { avisoCorto("Poné tu celular con código de área, sin 0 ni 15"); return; }
+  guardarLocal("frigoCel", cel); if (!datos.cel) datos.cel = cel;
+  sinPts = false; escucharTarjeta(); pintar();
+}
+let tarjetaTok = null, tarjetaTel = null, oyendo = new Set();
 function escucharTarjeta() {
-  if (!bd || !token) return;
-  try { bd.collection("tarjetas").doc(token).onSnapshot(d => { tarjeta = d.exists ? d.data() : null; pintar(); }, () => {}); } catch (e) {}
+  if (!bd) return;
+  const elegir = () => { tarjeta = tarjetaTel || tarjetaTok; pintar(); };
+  const cel = celular(leerLocal("frigoCel"));
+  try {
+    if (token && !oyendo.has(token)) { oyendo.add(token); bd.collection("tarjetas").doc(token).onSnapshot(d => { tarjetaTok = d.exists ? d.data() : null; elegir(); }, () => {}); }
+    if (cel && !oyendo.has("c" + cel)) { oyendo.add("c" + cel); bd.collection("tarjetas").doc("c" + cel).onSnapshot(d => { tarjetaTel = d.exists ? d.data() : null; sinPts = !d.exists; elegir(); }, () => { sinPts = true; pintar(); }); }
+  } catch (e) {}
 }
 // Al tocar "Enviar por WhatsApp" el pedido también queda en la app del local (para cobrarlo y sumar puntos).
 function guardarPedido() {
   if (!bd || !pedido || pedido.enviado || !pedido.id) return;
   if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(20)), b => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 56]).join(""); guardarLocal("frigoToken", token); escucharTarjeta(); }
-  guardarLocal("frigoCel", celular(datos.cel)); guardarLocal("frigoNombre", datos.nombre.trim());
+  guardarLocal("frigoCel", celular(datos.cel)); guardarLocal("frigoNombre", datos.nombre.trim()); escucharTarjeta();
   pedido.enviado = true;
   const items = [];
   carrito.forEach(x => { for (let k = 0; k < x.c && items.length < 20; k++) items.push({ n: x.n, p: x.p, s: x.s.slice(0, 6) }); });

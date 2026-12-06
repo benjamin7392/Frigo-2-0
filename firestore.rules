@@ -109,8 +109,9 @@ service cloud.firestore {
     // 5.7: interruptor del delivery (un solo documento, estado/delivery). Lo lee la página de pedidos;
     // lo abren y cierran quienes venden.
     // Puntos de los clientes de la página de pedidos. Solo el equipo suma y canjea.
-    match /clientes/{id}  { allow read, write: if vende() && idOk(id); }
-    match /movpuntos/{id} { allow read, create: if vende() && idOk(id); allow update, delete: if dueno(); }
+    // Ojo: en "read" no va idOk(id), porque bloquea las listas (la app lee todos los clientes juntos).
+    match /clientes/{id}  { allow read: if vende(); allow write: if vende() && idOk(id); }
+    match /movpuntos/{id} { allow read: if vende(); allow create: if vende() && idOk(id); allow update, delete: if dueno(); }
     // Lo que ve el cliente (nombre y puntos), con el código de su link. Se puede leer una, nunca listar.
     match /tarjetas/{id}  { allow get: if entro(); allow list: if false; allow write: if vende() && idOk(id); }
     match /estado/{id} {

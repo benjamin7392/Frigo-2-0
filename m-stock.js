@@ -45,7 +45,9 @@ function stkSemillas() {
 }
 // Ítems guardados + los que todavía no se crearon (así nadie espera a que el dueño abra la app).
 function stkTodosItems() {
-  const docs = stkItems.filter(x => x && (x.lista === "venta" || x.lista === "insumo") && x.nombre);
+  const delMenu = new Set(P.filter(stkEsDeStock).map(p => "p_" + stkIdSeguro(p.id)));
+  const docs = stkItems.filter(x => x && (x.lista === "venta" || x.lista === "insumo") && x.nombre
+    && !(P.length && /^p_/.test(x.id) && !delMenu.has(x.id)));
   const hay = new Set(docs.map(x => x.id)), fuera = new Set(stkSacados());
   const faltan = stkSemillas().filter(d => !hay.has(d.id) && !fuera.has(d.id)).map(d => ({ ...d, virtual: true }));
   return docs.concat(faltan).map(x => ({ ...x, grupo: STK_GRUPOS.some(g => g[0] === x.grupo) ? x.grupo : (x.lista === "insumo" ? "insumos" : "productos"),
@@ -170,10 +172,10 @@ function stkAgregar() {
   const ya = stkFilas().concat(stkTodosItems()).find(x => stkNorm(x.nombre) === stkNorm(nombre));
   if (ya && ya.estado === "propuesto" && esDueno()) { el.value = ""; return stkAprobar(ya.id); }
   if (ya && ya.estado !== "propuesto") { notificar(ya.nombre + " ya está en la lista"); return; }
-  const lista = stkListaDe(stkGrupoNuevo), nItems = stkItems.length;
+  const lista = "insumo", nItems = stkItems.length;
   // Id a partir del nombre: el mismo ítem cargado desde dos celulares queda en un solo documento.
   const slug = stkSlug(nombre).slice(0, 70);
-  const f = { id: "u_" + (slug || D.nuevoId()), nombre, grupo: stkGrupoNuevo, lista, ord: 2000 + nItems };
+  const f = { id: "u_" + (slug || D.nuevoId()), nombre, grupo: "insumos", lista, ord: 2000 + nItems };
   el.value = ""; el.blur();
   stkPonerItem(f, "hay").then(() => { notificar("Agregado: " + nombre); pintar(); }).catch(fallo);
 }
@@ -324,24 +326,19 @@ function stkCuerpo() {
 }
 function stkAgregarHtml() {
   if (!puedeVender()) return "";
-  return `<details class="mas stk-nuevo"${stkNuevoAbierto ? " open" : ""} ontoggle="stkNuevoAbierto=this.open"><summary>Agregar algo a la lista</summary><div class="cuerpo">
-    <label class="f" for="stk-nuevo">Qué es</label>
+  return `<details class="mas stk-nuevo"${stkNuevoAbierto ? " open" : ""} ontoggle="stkNuevoAbierto=this.open"><summary>Agregar un insumo</summary><div class="cuerpo">
+    <label class="f" for="stk-nuevo">Algo que usan en el local y no se vende</label>
     <input id="stk-nuevo" maxlength="60" placeholder="Ej. Cucharitas" autocomplete="off" onkeydown="if(event.key==='Enter')stkAgregar()">
-    <p class="f">Dónde va</p>
-    <div class="row stk-grupos">${STK_GRUPOS.filter(g => g[0] !== "sabores").map(([g, nom]) => `
-      <button class="chip${stkGrupoNuevo === g ? " on" : ""}" aria-pressed="${stkGrupoNuevo === g}" onclick="stkGrupoNuevo='${g}';document.querySelectorAll('.stk-grupos .chip').forEach(b=>{const s=b===this;b.classList.toggle('on',s);b.setAttribute('aria-pressed',s)})">${nom}</button>`).join("")}</div>
     <button class="btn" onclick="stkAgregar()">Agregar</button>
-    <p class="hint">Los sabores nuevos se suman desde el menú.${esDueno() ? " Para borrar, tocá <b>Editar</b> arriba." : ""}</p></div></details>`;
+    <p class="hint">Lo que se vende se agrega ${esDueno() ? `en <a href="#" onclick="ir('prod');return false">Más › Menú y precios</a>` : "desde el menú (lo hace el dueño)"} y aparece acá solo. Los sabores, en Sabores.${esDueno() ? " Para borrar, tocá <b>Editar</b> arriba." : ""}</p></div></details>`;
 }
 function stkOtrasHtml() {
+  // Antes se anotaban acá cosas sueltas. Ahora todo va como insumo; lo viejo se ve hasta que se tache.
   const o = stkOtras();
-  return `<details class="mas"${o.length ? " open" : ""}><summary>Otras cosas que faltan${o.length ? ` <b>${o.length}</b>` : ""}</summary>
-    <div class="cuerpo">
-      ${puedeVender() ? `<div class="campo-boton"><input id="ins" aria-label="Otra cosa que falta" placeholder="Ej. detergente" onkeydown="if(event.key==='Enter')agregarInsumo()"><button class="chip" onclick="agregarInsumo()">Anotar</button></div>` : ""}
-      <p class="hint">Van al pedido de insumos.</p>
-      ${o.length ? `<ul class="list">${o.map(x => `
-        <li><span>${esc(x.nombre)}</span>${puedeVender() ? `<button class="chip" onclick="D.borrar('${x.col}','${stkIdSeguro(x.id)}')">Ya lo compré</button>` : ""}</li>`).join("")}</ul>`
-        : `<p class="vacio">Nada pendiente.</p>`}
+  if (!o.length) return "";
+  return `<details class="mas" open><summary>Anotado antes <b>${o.length}</b></summary>
+    <div class="cuerpo"><ul class="list">${o.map(x => `
+        <li><span>${esc(x.nombre)}</span>${puedeVender() ? `<button class="chip" onclick="D.borrar('${x.col}','${stkIdSeguro(x.id)}')">Ya lo compré</button>` : ""}</li>`).join("")}</ul>
     </div></details>`;
 }
 function stkFaltaHtml() {

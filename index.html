@@ -704,7 +704,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.11";
+const VERSION = "5.12";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -1813,7 +1813,7 @@ function vMas() {
     ["personal", esDueno() ? "Personal y horarios" : "Mis horas y viajes",
       enNube() ? (esDueno() ? "Quién está trabajando y cuántas horas lleva" : "Lo que llevás trabajado") : "Necesita conectar la nube", !(esDueno() && VISTAS.horas)],
     ["rep", "Reportes", "Semana, mes y lo más vendido", esDueno() && !VISTAS.tablero],
-    ["prod", "Precios", "Qué vendés, a cuánto y cuánto helado gasta", esDueno()],
+    ["prod", "Menú y precios", "Agregar productos, cambiar precios o sacarlos del menú", esDueno()],
     ["datos", "Datos y respaldo", "Planilla para el contador y copia de seguridad", esDueno()],
   ];
   deMods("mas").forEach(l => todos.push(...l));
@@ -2109,8 +2109,9 @@ function vCerrar() {
 }
 
 let modoPrecios = "precio";   // qué columna se edita en Precios: "precio" o "costo"
+let prodAbierto = false;
 function vProd() {
-  if (!P.length) return `<h2>Precios</h2>
+  if (!P.length) return `<h2>Menú y precios</h2>
     <p class="hint">Todavía no cargaste nada. Podés empezar con el menú de FRIGO y después ajustar los precios.</p>
     ${esDueno() ? `<button class="btn" onclick="sembrar()">Cargar el menú de FRIGO</button>` : `<p class="vacio">Pedile al dueño que cargue el menú.</p>`}`;
   if (!verGanancia()) modoPrecios = "precio";
@@ -2120,7 +2121,22 @@ function vProd() {
     ? `<span class="precio-campo">$<input class="mini tnum" type="text" inputmode="decimal" autocomplete="off" value="${p.costo ? pesos(p.costo) : ""}" placeholder="${costoDe(p) ? Math.round(pesos(costoDe(p))) : "—"}" aria-label="Costo de ${esc(p.nombre)}" onchange="editarProd('${p.id}','costo',this.value)"></span>
        ${!p.costo && costoDe(p) ? `<small class="auto">del balde</small>` : ""}`
     : `<span class="precio-campo">$<input class="mini tnum${p.precio ? "" : " falta"}" type="text" inputmode="decimal" autocomplete="off" value="${p.precio ? pesos(p.precio) : ""}" placeholder="0" aria-label="Precio de ${esc(p.nombre)}" onchange="editarProd('${p.id}','precio',this.value)"></span>`;
-  return `<h2>Precios</h2>
+  return `<h2>Menú y precios</h2>
+  ${esDueno() ? `<details class="mas alta-prod" ${prodAbierto ? "open" : ""} ontoggle="prodAbierto=this.open"><summary><b>+ Agregar un producto</b></summary><div class="cuerpo">
+    <input id="pn" aria-label="Nombre del producto" placeholder="Nombre (ej. Cucurucho especial)">
+    <div class="grid2 espacio-s">
+      <input id="pp" aria-label="Precio" type="text" inputmode="decimal" autocomplete="off" placeholder="Precio">
+      ${verGanancia() ? `<input id="pc" aria-label="Costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo">` : ""}
+    </div>
+    <div class="grid2 espacio-s">
+      <select id="pl" aria-label="Línea">${LINEAS.slice(0, 8).map(l => `<option>${l}</option>`).join("")}</select>
+      <input id="px" aria-label="Gustos a elegir" type="number" min="0" max="6" placeholder="Gustos a elegir (0 si no lleva)">
+    </div>
+    <label class="et espacio-s">¿Cuánto helado de los baldes lleva?
+      <select id="pk"><option value="">Nada (envasado, bebida, etc.)</option>
+        ${TAM.map(t => `<option value="${t[2]}:${t[3]}">${t[0]}</option>`).join("")}</select></label>
+    <p class="hint">Aparece solo en Vender, en Stock y en la página de pedidos. Los sabores nuevos se agregan en Sabores.</p>
+    <button class="btn" onclick="agregarProd()">Agregar</button></div></details>` : ""}
   ${esDueno() ? `${verGanancia() ? `<div class="seg">
       <button class="chip${costo ? "" : " on"}" onclick="modoPrecios='precio';pintar()">Precio de venta</button>
       <button class="chip${costo ? " on" : ""}" onclick="modoPrecios='costo';pintar()">Costo</button></div>` : ""}
@@ -2143,20 +2159,7 @@ function vProd() {
         <label class="et">Bochas por balde<input class="tnum" type="number" inputmode="numeric" value="${bochasPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('bochasBalde',aNumero(this.value))"></label>
         <label class="et">Potes de 1 kg por balde<input class="tnum" type="text" inputmode="decimal" autocomplete="off" value="${litrosPorBalde()}" onchange="aNumero(this.value)>0&&setAjuste('litrosBalde',aNumero(this.value))"></label>
       </div></div></details>` : ""}
-  ${esDueno() ? `<details class="mas"><summary>Agregar un producto</summary><div class="cuerpo">
-    <input id="pn" aria-label="Nombre del producto" placeholder="Nombre (ej. Cucurucho especial)">
-    <div class="grid2 espacio-s">
-      <input id="pp" aria-label="Precio" type="text" inputmode="decimal" autocomplete="off" placeholder="Precio">
-      ${verGanancia() ? `<input id="pc" aria-label="Costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Costo">` : ""}
-    </div>
-    <div class="grid2 espacio-s">
-      <select id="pl" aria-label="Línea">${LINEAS.slice(0, 8).map(l => `<option>${l}</option>`).join("")}</select>
-      <input id="px" aria-label="Gustos a elegir" type="number" min="0" max="6" placeholder="Sabores a elegir">
-    </div>
-    <label class="et espacio-s">¿Cuánto helado de los baldes lleva?
-      <select id="pk"><option value="">Nada (envasado, bebida, etc.)</option>
-        ${TAM.map(t => `<option value="${t[2]}:${t[3]}">${t[0]}</option>`).join("")}</select></label>
-    <button class="btn" onclick="agregarProd()">Agregar</button></div></details>` : ""}`;
+`;
 }
 function vDatos() {
   return `<h2>Datos y respaldo</h2>
@@ -2539,15 +2542,17 @@ async function arreglarBano() {
 }
 async function agregarProd() {
   const n = $("#pn").value.trim(), p = cent($("#pp").value);
-  if (!n || !(p >= 0)) { notificar("Escribí el nombre y el precio"); return; }
+  if (!n || !(p > 0)) { notificar("Escribí el nombre y el precio"); return; }
+  if (P.some(x => String(x.nombre).toLowerCase() === n.toLowerCase())) { notificar(n + " ya está en el menú"); return; }
   try {
     await D.guardar("productos", D.nuevoId(), {
       nombre: n, linea: $("#pl").value, precio: p, costo: $("#pc") ? cent($("#pc").value) : 0,
       mx: Math.max(0, Math.min(6, parseInt($("#px").value) || 0)), kg: 0, ord: Date.now(),
       ...(($("#pk").value || "").startsWith("b:") ? { bochas: +$("#pk").value.slice(2) } : ($("#pk").value || "").startsWith("l:") ? { litros: +$("#pk").value.slice(2) } : {}),
     });
-    ["pn","pp","pc","px","pk"].forEach(i => $("#" + i).value = "");
-    notificar("Producto agregado");
+    ["pn","pp","pc","px","pk"].forEach(i => { const e = $("#" + i); if (e) e.value = ""; });
+    prodAbierto = false;
+    notificar(n + " agregado: ya aparece en Vender, Stock y la página de pedidos");
   } catch (e) { fallo(e); }
 }
 function editarProd(id, campo, valor) {

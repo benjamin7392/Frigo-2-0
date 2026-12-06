@@ -17,13 +17,14 @@ window.FRIGO = {
   // Puntos de los clientes de la página de pedidos. PRUEBA: puntos y premios ficticios,
   // se ajustan cuando estén los costos. 1 punto cada $100; si vuelve rápido, multiplica.
   puntos: {
-    prueba: true,
+    prueba: false,
     cadaPesos: 100,
     multiplicador: [[3, 2], [7, 1.5], [14, 1.2]],   // [hasta tantos días desde la última compra, multiplica]
+    // 6/12: canjes 4 veces más difíciles (con una compra ya no alcanza para nada).
     premios: [
-      ["Palito de agua", 100], ["Sanguchito", 150], ["Palito bombón", 150], ["Suizo", 250],
-      ["5 palitos de agua", 350], ["1/4 kg de helado", 450], ["1/2 kg de helado", 750], ["1 kg de helado", 1300],
-      ["Postre Camely", 1500], ["Torta helada", 1800], ["Balde de 3 lts + 10 cucuruchos", 2500],
+      ["Palito de agua", 400], ["Sanguchito", 600], ["Palito bombón", 600], ["Suizo", 1000],
+      ["5 palitos de agua", 1400], ["1/4 kg de helado", 1800], ["1/2 kg de helado", 3000], ["1 kg de helado", 5200],
+      ["Postre Camely", 6000], ["Torta helada", 7200], ["Balde de 3 lts + 10 cucuruchos", 10000],
     ],
   },
   firebase: {

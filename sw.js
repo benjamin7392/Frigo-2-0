@@ -5,7 +5,7 @@
    - Cuando hay un sw.js nuevo se activa solo; la página decide cuándo recargar (nunca a mitad de una venta).
    IMPORTANTE al publicar: cambiar V (acá) y VERSION (en index.html). Sin ese cambio los celulares
    ven la versión nueva recién en la apertura siguiente, en vez de actualizarse solos. */
-const V = "frigo-v5.14";
+const V = "frigo-v5.15";
 const CASA = ["./", "index.html", "config.js", "pedir.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo.png", "logo-azul.png",
   "m-delivery.js", "m-clientes.js", "m-turno.js", "m-stock.js", "m-proveedores.js", "m-tablero.js", "m-cierre.js", "m-sabores.js"];
 const FUERA = ["fonts.googleapis.com", "fonts.gstatic.com", "www.gstatic.com"];

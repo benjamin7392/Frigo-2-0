@@ -4,7 +4,7 @@
    - clientes/{celular}: nombre, puntos, compras, gastado, última compra y los "tokens" de sus celulares.
    - movpuntos/{id}: cada suma (p_<pedido>) y cada canje (c_<hora>), para las cuentas del mes.
    - tarjetas/{token}: lo único que ve el cliente (nombre y puntos). Se lee con el token, sin listar. */
-let CL = [], MV = [], cliAbierto = null, cliBusca = "";
+let CL = [], MV = [], cliAbierto = null, cliBusca = "", cliListo = { cl: false, mv: false };
 
 const CLI_DEF = { cadaPesos: 100, multiplicador: [[3, 2], [7, 1.5], [14, 1.2]], premios: [], prueba: true };
 const cliCfg = () => ({ ...CLI_DEF, ...((window.FRIGO && window.FRIGO.puntos) || {}) });
@@ -15,10 +15,10 @@ function cliTel(t) {
   if (d.startsWith("0")) d = d.slice(1);
   return d.length === 10 ? d : "";
 }
-// Multiplicador por volver rápido. Dos compras el mismo día: la segunda no multiplica.
-function cliMult(c) {
-  if (!c || !c.ultima || c.ultimaDia === HOY()) return 1;
-  const dias = (Date.now() - c.ultima) / 86400000;
+// Multiplicador por volver rápido (según la compra anterior). Dos compras el mismo día: la segunda no multiplica.
+function cliMult(c, ts, dia) {
+  if (!c || !c.ultima || c.ultimaDia === dia || ts <= c.ultima) return 1;
+  const dias = (ts - c.ultima) / 86400000;
   for (const [d, m] of cliCfg().multiplicador) if (dias <= d) return m;
   return 1;
 }
@@ -30,35 +30,126 @@ function cliTarjetas(c) {
   (c.tokens || []).forEach(t => D.guardar("tarjetas", t, { nombre: cliPrimerNombre(c.nombre), puntos: c.puntos, ultima: c.ultima || 0, ultimaDia: c.ultimaDia || "" }));
 }
 
-// Lo llama entregarPedido cuando el pedido se cobra.
-async function cliSumar(p, total) {
-  const tel = cliTel(p.telefono); if (!tel) return;
-  if (MV.some(m => m.id === "p_" + p.id)) return;          // ya sumó (otro celular lo cobró)
-  const c = CL.find(x => x.id === tel) || {};
-  const mult = cliMult(c), pts = cliPuntos(total, mult), ahora = Date.now();
-  const tok = /^[A-Za-z0-9]{16,40}$/.test(p.token || "") ? [p.token] : [];
+/* ---------- sumar puntos ----------
+   5.13: los puntos se suman solos apenas el pedido de la página llega a la app (cualquier celular del local
+   con la app abierta), sin esperar a que lo cobren. Si el pedido se cancela, se restan.
+   Los puntos del cliente se recalculan siempre desde sus movimientos: dos celulares a la vez no los duplican. */
+const CLI_DESDE = "2026-12-03";             // pedidos de la página desde el lanzamiento
+const cliEnCurso = new Set();
+let cliSinReglas = false;
+const cliEsPermiso = e => /permission|insufficient/i.test(String(e && (e.code || e.message) || ""));
+function cliFalla(e) {
+  console.error("puntos", e);
+  if (cliEsPermiso(e) && !cliSinReglas) { cliSinReglas = true; if (esDueno()) notificar("Los puntos no se pueden guardar: faltan pegar las reglas nuevas de Firebase"); pintar(); }
+}
+// Movimientos de un cliente: en la nube se piden todos (no solo los últimos 2 meses).
+async function cliMovsDe(tel) {
+  if (enNube()) {
+    const s = await firebase.firestore().collection("movpuntos").where("tel", "==", tel).get();
+    return s.docs.map(d => ({ ...d.data(), id: d.id }));
+  }
+  return MV.filter(m => m.tel === tel);
+}
+async function cliRecalcular(tel, extra = {}) {
+  const movs = await cliMovsDe(tel), c = CL.find(x => x.id === tel) || {};
+  const anulados = new Set(movs.filter(m => m.tipo === "anulado").map(m => m.ref));
+  const compras = movs.filter(m => m.tipo === "suma" && !anulados.has(m.id));
+  const ult = compras.sort((a, b) => a.ts - b.ts)[compras.length - 1];
+  const tokens = [...new Set([...(c.tokens || []), ...(extra.token ? [extra.token] : [])])].slice(-5);
   const nuevo = {
-    tel, nombre: String(p.nombre || c.nombre || "").trim().slice(0, 60), puntos: (c.puntos || 0) + pts,
-    ultima: ahora, ultimaDia: HOY(), compras: (c.compras || 0) + 1, gastado: (c.gastado || 0) + total,
-    tokens: [...new Set([...(c.tokens || []), ...tok])].slice(-5), alta: c.alta || ahora,
+    tel, nombre: String(extra.nombre || c.nombre || "").trim().slice(0, 60),
+    puntos: Math.max(0, movs.reduce((a, m) => a + (+m.pts || 0), 0)),
+    compras: compras.length, gastado: compras.reduce((a, m) => a + (m.monto || 0), 0),
+    ultima: ult ? ult.ts : 0, ultimaDia: ult ? ult.dia : "", tokens, alta: c.alta || Date.now(),
   };
   CL = [...CL.filter(x => x.id !== tel), { ...nuevo, id: tel }];
-  MV = [...MV, { id: "p_" + p.id, tel, dia: HOY(), ts: ahora, tipo: "suma", monto: total, pts, mult }];
-  await D.guardar("movpuntos", "p_" + p.id, { tel, dia: HOY(), ts: ahora, tipo: "suma", pedido: String(p.numero || ""), monto: total, pts, mult });
   await D.guardar("clientes", tel, nuevo);
   cliTarjetas(nuevo);
-  setTimeout(() => notificar(cliPrimerNombre(nuevo.nombre) + " sumó " + pts + " puntos" + (mult > 1 ? " (×" + String(mult).replace(".", ",") + " por volver rápido)" : ""), "Ver", () => { cliAbierto = tel; ir("clientes"); }), 2600);
+  return nuevo;
+}
+// Suma los puntos de un pedido de la página (una sola vez por pedido).
+async function cliAcreditar(p, monto) {
+  const tel = cliTel(p.telefono), id = "p_" + p.id;
+  if (!tel || !(monto > 0) || p.estado === "cancelado" || cliSinReglas) return;
+  if (MV.some(m => m.id === id) || cliEnCurso.has(id)) return;
+  cliEnCurso.add(id);
+  try {
+    if (D.modo === "cloud" && D.uno) { try { if (await D.uno("movpuntos", id)) return; } catch (e) { return; } }   // sin señal: después
+    const c = CL.find(x => x.id === tel) || {};
+    const ts = +p.ts || Date.now(), dia = p.dia || HOY();
+    const mult = cliMult(c, ts, dia), pts = cliPuntos(monto, mult);
+    const tok = /^[A-Za-z0-9]{16,40}$/.test(p.token || "") ? p.token : "";
+    const mov = { tel, dia, ts, tipo: "suma", pedido: String(p.numero || ""), monto, pts, mult, por: quien || "" };
+    MV = [...MV, { ...mov, id }];
+    await D.guardar("movpuntos", id, mov);
+    const n = await cliRecalcular(tel, { nombre: p.nombre, token: tok });
+    if (vista === "clientes" || vista === "pedidos") pintar();
+    return n;
+  } catch (e) { MV = MV.filter(m => m.id !== id); cliFalla(e); }
+  finally { cliEnCurso.delete(id); }
+}
+// Lo llama entregarPedido al cobrar: si ya se sumó al llegar, no hace nada.
+async function cliSumar(p, total) { return cliAcreditar(p, total); }
+// Pedido cancelado: se restan sus puntos.
+async function cliAnular(p) {
+  const id = "p_" + p.id, m = MV.find(x => x.id === id);
+  if (!m || MV.some(x => x.ref === id)) return;
+  try {
+    const mov = { tel: m.tel, dia: HOY(), ts: Date.now(), tipo: "anulado", ref: id, pts: -(+m.pts || 0), monto: 0, por: quien || "" };
+    MV = [...MV, { ...mov, id: "a_" + p.id }];
+    await D.guardar("movpuntos", "a_" + p.id, mov);
+    await cliRecalcular(m.tel);
+  } catch (e) { cliFalla(e); }
+}
+// Revisa los pedidos de la página que llegaron y suma lo que falte.
+function cliRevisarPedidos(lista) {
+  if (!D || !puedeVender() || cliSinReglas || !cliListo.cl || !cliListo.mv || typeof totalPedido !== "function") return;
+  (lista || PD).filter(p => p && p.dia >= CLI_DESDE && p.estado !== "cancelado" && cliTel(p.telefono) && !MV.some(m => m.id === "p_" + p.id))
+    .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+    .reduce((cadena, p) => cadena.then(() => {
+      const items = itemsDelLocal(p);
+      const monto = items.some(i => i.desconocido) ? (+p.total || 0) : totalPedido(p);
+      return cliAcreditar(p, monto);
+    }), Promise.resolve());
+  (lista || PD).filter(p => p && p.estado === "cancelado" && MV.some(m => m.id === "p_" + p.id) && !MV.some(m => m.ref === "p_" + p.id)).forEach(cliAnular);
+}
+// Una vez por sesión, el dueño repasa los pedidos desde el lanzamiento (los que ya no están en la lista de hoy).
+let cliRepasado = false;
+async function cliRepasar() {
+  if (cliRepasado || !esDueno() || !D || !D.traer) return;
+  cliRepasado = true;
+  try { cliRevisarPedidos(await D.traer("pedidos", CLI_DESDE, HOY())); }
+  catch (e) { cliRepasado = false; }
+}
+
+// Compra cargada a mano (para los pedidos que llegaron solo por WhatsApp).
+async function cliCargarMano() {
+  const tel = cliTel($("#cm-tel").value), nombre = $("#cm-nom").value.trim(), monto = cent($("#cm-monto").value), dia = $("#cm-dia").value || HOY();
+  if (!tel) { notificar("El celular tiene que tener 10 números (código de área + número)"); return; }
+  if (!(monto > 0)) { notificar("Escribí cuánto pagó"); return; }
+  const [a, m, d] = dia.split("-").map(Number), ts = new Date(a, m - 1, d, 21, 0).getTime();
+  const c = CL.find(x => x.id === tel) || {}, mult = cliMult(c, ts, dia), pts = cliPuntos(monto, mult), id = "m_" + tel + "_" + Date.now();
+  try {
+    const mov = { tel, dia, ts, tipo: "suma", pedido: "a mano", monto, pts, mult, por: quien || "" };
+    MV = [...MV, { ...mov, id }];
+    await D.guardar("movpuntos", id, mov);
+    await cliRecalcular(tel, { nombre: nombre || c.nombre });
+    ["cm-tel", "cm-nom", "cm-monto"].forEach(i => { const e = $("#" + i); if (e) e.value = ""; });
+    notificar((nombre || c.nombre || tel) + " sumó " + pts + " puntos");
+    pintar();
+  } catch (e) { MV = MV.filter(x => x.id !== id); cliFalla(e); }
 }
 
 function cliCanjear(tel, k) {
   const c = CL.find(x => x.id === tel), pr = cliCfg().premios[k];
   if (!c || !pr || (c.puntos || 0) < pr[1]) return;
   seguro(`¿Canjear ${pr[0]} por ${pr[1]} puntos? Le quedan ${(c.puntos || 0) - pr[1]}.`, async () => {
-    const ahora = Date.now(), nuevo = { ...c, puntos: (c.puntos || 0) - pr[1] }; delete nuevo.id;
-    CL = CL.map(x => x.id === tel ? { ...nuevo, id: tel } : x);
-    await D.guardar("movpuntos", "c_" + tel + "_" + ahora, { tel, dia: HOY(), ts: ahora, tipo: "canje", premio: pr[0], pts: -pr[1], por: quienAtiende() });
-    await D.guardar("clientes", tel, { puntos: nuevo.puntos });
-    cliTarjetas(nuevo);
+    const ahora = Date.now(), mov = { tel, dia: HOY(), ts: ahora, tipo: "canje", premio: pr[0], pts: -pr[1], por: quienAtiende() };
+    try {
+      MV = [...MV, { ...mov, id: "c_" + tel + "_" + ahora }];
+      await D.guardar("movpuntos", "c_" + tel + "_" + ahora, mov);
+      await cliRecalcular(tel);
+    } catch (e) { cliFalla(e); return; }
     notificar("Canjeado: " + pr[0] + ". Entregáselo sin cobrar.");
     pintar();
   });
@@ -87,7 +178,8 @@ function cliVista() {
   const lista = CL.filter(c => !q || String(c.nombre || "").toLowerCase().includes(q) || String(c.tel || "").includes(q.replace(/\D/g, "") || "#"))
     .sort((a, b) => (b.puntos || 0) - (a.puntos || 0) || alfa(a.nombre || "", b.nombre || ""));
   return `<div class="tit-accion"><h2>Clientes</h2></div>
-  <p class="hint sin-arriba">Los que piden por la página. Suman puntos cuando cobrás el pedido en Pedidos.${cfg.prueba ? " <b>Puntos y premios de prueba.</b>" : ""}</p>
+  <p class="hint sin-arriba">Los que piden por la página. Los puntos se suman solos apenas llega el pedido; si lo cancelás, se restan.${cfg.prueba ? " <b>Puntos y premios de prueba.</b>" : ""}</p>
+  ${cliSinReglas ? `<div class="card ojo"><b>Los puntos no se están guardando</b><p class="hint">Faltan pegar las reglas nuevas en Firebase (Firestore › Reglas). Después cerrá y abrí la app.</p></div>` : ""}
   <div class="cli-kpi">
     <section class="card kpi"><span class="lab">Clientes</span><div class="big tnum">${CL.length}</div><small class="mute">${mes.size} ${mes.size === 1 ? "compró" : "compraron"} este mes</small></section>
     <section class="card kpi"><span class="lab">Comprado este mes</span><div class="big tnum">${$$(tot.plata)}</div><small class="mute">${tot.n} pedido${tot.n === 1 ? "" : "s"} cobrado${tot.n === 1 ? "" : "s"}</small></section>
@@ -96,6 +188,12 @@ function cliVista() {
   ${CL.length > 6 ? `<input class="cli-busca" placeholder="Buscar por nombre o celular" value="${esc(cliBusca)}" oninput="cliBusca=this.value;pintar();setTimeout(()=>{const e=document.querySelector('.cli-busca');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},0)">` : ""}
   ${lista.length ? `<div class="cli-lista">${lista.map(c => cliFila(c, mes.get(c.id))).join("")}</div>`
     : `<p class="vacio">${CL.length ? "No hay nadie con ese nombre." : "Todavía no hay clientes. Aparecen solos cuando cobrás un pedido de la página que trae celular."}</p>`}
+  ${esDueno() ? `<details class="mas"><summary>Cargar una compra a mano</summary><div class="cuerpo">
+    <p class="hint">Para los pedidos que llegaron solo por WhatsApp. Suma los puntos como si hubiera pedido por la página.</p>
+    <input id="cm-tel" type="tel" inputmode="tel" placeholder="Celular (ej. 381 4164185)">
+    <input id="cm-nom" class="espacio-s" placeholder="Nombre">
+    <div class="grid2 espacio-s"><input id="cm-monto" type="text" inputmode="decimal" placeholder="Cuánto pagó $"><input id="cm-dia" type="date" max="${HOY()}" value="${HOY()}"></div>
+    <button class="btn" onclick="cliCargarMano()">Sumar puntos</button></div></details>` : ""}
   <details class="mas"><summary>Cómo se suman los puntos</summary><div class="cuerpo">
     <p class="hint">1 punto cada $${cfg.cadaPesos.toLocaleString("es-AR")} cobrados. Si vuelve rápido, multiplica: ${cfg.multiplicador.map(([d, m]) => "hasta " + d + " día" + (d > 1 ? "s" : "") + " ×" + String(m).replace(".", ",")).join(", ")}. Dos compras el mismo día: la segunda no multiplica.</p>
     <ul class="list">${cfg.premios.map(([n, p]) => `<li><span>${esc(n)}</span><b class="tnum r">${p.toLocaleString("es-AR")} pts</b></li>`).join("")}</ul>
@@ -166,7 +264,12 @@ function cliCss() {
 window.FRIGO_MOD.push({
   nombre: "clientes",
   cols: { clientes: {}, movpuntos: { ventana: 62 }, tarjetas: { escuchar: false } },
-  destinos: { clientes: x => { CL = x; }, movpuntos: x => { MV = x; } },
+  destinos: { clientes: x => { CL = x; cliListo.cl = true; }, movpuntos: x => { MV = x; cliListo.mv = true; setTimeout(() => cliRevisarPedidos(), 500); } },
+  alEncender: () => {
+    clearInterval(window.cliReloj);
+    window.cliReloj = setInterval(() => cliRevisarPedidos(), 15000);
+    setTimeout(() => { cliRevisarPedidos(); cliRepasar(); }, 4000);
+  },
   vistas: { clientes: cliVista },
   padre: { clientes: "mas" },
   mas: () => [["clientes", "Clientes", "Puntos y compras de los que piden por la página", true]],

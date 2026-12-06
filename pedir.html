@@ -141,6 +141,14 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .puntos li b{white-space:nowrap}
 .puntos li.ya{color:#ffd34d}
 .puntos li.ya b:after{content:" ✓"}
+.enviado{text-align:center}
+.ok-grande{width:72px;height:72px;border-radius:50%;margin:8px auto 14px;display:grid;place-items:center;font-size:38px;font-weight:700;background:#25d366;color:#fff}
+.pts-card{background:var(--surf);border-radius:var(--r1);padding:16px;margin:6px 0 16px;display:grid;gap:2px;box-shadow:inset 0 0 0 2px #ffd34d}
+.pts-card span{font-size:14px;color:var(--mute)}
+.pts-card b{font-size:28px;color:#ffd34d}
+.pts-card small{font-size:14px;color:var(--mute)}
+.enviado .puntos{text-align:left}
+.enviado .grande{margin-top:4px}
 </style>
 </head>
 <body>
@@ -230,10 +238,10 @@ function pintar() {
     h += `<p class="paso">${esc(armando.nombre)} · ${$$(armando.precio)}</p><h1>Elegí los gustos</h1>
       <p class="ayuda">${!sabores.length ? `Hasta ${armando.mx} gusto${armando.mx > 1 ? "s" : ""}.` : faltan > 0 ? `Podés elegir ${faltan} más, o tocar Agregar.` : "Listo. Tocá Agregar."}</p>
       <div class="sabs">`;
-    MENU.map((s, i) => [s, i]).sort((x, y) => alfa(x[0], y[0])).forEach(([s, i]) => {
-      const no = agotados.includes(s), on = sabores.includes(s);
-      h += `<button class="sab${on ? " on" : ""}" ${no ? "disabled" : ""} aria-pressed="${on}" onclick="tocarGusto(${i})">
-        ${esc(s)}${no ? `<small>Hoy no hay</small>` : ""}</button>`;
+    // Solo los sabores que hay hoy: los que no hay directamente no aparecen.
+    MENU.map((s, i) => [s, i]).filter(([s]) => s && !agotados.includes(s)).sort((x, y) => alfa(x[0], y[0])).forEach(([s, i]) => {
+      const on = sabores.includes(s);
+      h += `<button class="sab${on ? " on" : ""}" aria-pressed="${on}" onclick="tocarGusto(${i})">${esc(s)}</button>`;
     });
     h += `</div><button class="atras" onclick="cancelarGustos()">Cancelar</button>`;
     pie = true; puede = sabores.length >= 1; txtBtn = "Agregar"; txtPie = armando.nombre; totPie = armando.precio;
@@ -260,6 +268,19 @@ function pintar() {
       <button class="atras" onclick="volver()">Volver atrás</button>`;
     pie = true; puede = completo(); txtPie = unidades() + (unidades() === 1 ? " producto" : " productos");
 
+  } else if (paso === "enviado") {
+    const pts = tarjeta ? +tarjeta.puntos || 0 : 0;
+    h += `<div class="enviado">
+      <div class="ok-grande" aria-hidden="true">✓</div>
+      <h1>¡Pedido enviado!</h1>
+      <p class="ayuda">${pedido && pedido.guardado ? "Tu pedido N° " + pedido.numero + " llegó a Frigo." : "Mandá el mensaje en WhatsApp para que te lo preparemos."}</p>
+      <div class="pts-card">
+        <span>Con este pedido sumás</span><b>${pedido ? pedido.pts : 0} puntos</b>
+        <small>${tarjeta ? "Ya tenés " + pts.toLocaleString("es-AR") + " puntos en total." : "Se cargan apenas el local recibe tu pedido."}</small>
+      </div>
+      ${bloquePuntos()}
+      <button class="grande" onclick="otroPedido()">Hacer otro pedido</button>
+      <p class="lema">Somos originales, somos Frigo</p></div>`;
   } else {
     h += nPaso(3) + `<h1>Tu pedido</h1>
       <p class="ayuda">Revisalo y mandalo. Se abre WhatsApp con el pedido ya escrito: solo tocá <b>Enviar</b>.</p>
@@ -457,15 +478,24 @@ function guardarPedido() {
   carrito.forEach(x => { for (let k = 0; k < x.c && items.length < 20; k++) items.push({ n: x.n, p: x.p, s: x.s.slice(0, 6) }); });
   const lim = (s, n) => String(s || "").trim().replace(/\s+/g, " ").slice(0, n);
   const ref = lim(datos.referencia, 60);
-  bd.collection("pedidos").doc(pedido.id).set({
+  pedido.pts = puntosDelPedido();
+  const base = {
     id: pedido.id, numero: pedido.numero, dia: HOY(), ts: Date.now(), estado: "nuevo",
     uid: firebase.auth().currentUser.uid,
     nombre: lim(datos.nombre, 60), telefono: celular(datos.cel), entrega: "lleva",
     direccion: lim(lim(datos.direccion, 110) + (ref ? " (" + ref + ")" : ""), 120),
-    items, total: aPagar(), pago: datos.pago, titular: datos.pago === "Transferencia" ? lim(datos.titular, 60) : "",
-    ubic: ubic ? linkMapa() : "", token, desc: descActivo() ? DESC.pct : 0,
-  }).catch(e => console.warn("pedido", e));
+    items, total: aPagar(),
+  };
+  const ref0 = bd.collection("pedidos").doc(pedido.id), p0 = pedido;
+  ref0.set({ ...base, pago: datos.pago, titular: datos.pago === "Transferencia" ? lim(datos.titular, 60) : "",
+    ubic: ubic ? linkMapa() : "", token, desc: descActivo() ? DESC.pct : 0 })
+    // Si en Firebase siguen las reglas viejas, el pedido igual llega (sin forma de pago ni descuento).
+    .catch(() => ref0.set(base))
+    .then(() => { p0.guardado = true; if (paso === "enviado") pintar(); })
+    .catch(e => console.warn("pedido", e));
+  setTimeout(() => { paso = "enviado"; pintar(); }, 700);
 }
+function otroPedido() { carrito = []; pedido = null; paso = "armar"; pintar(); }
 function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(ticket()); }
 
 function avisoCorto(t) {

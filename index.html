@@ -704,7 +704,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.12";
+const VERSION = "5.13";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -1492,7 +1492,10 @@ async function copiarLink(b) {
   try { await navigator.clipboard.writeText($("#linkPedir").value); b.textContent = "Copiado"; setTimeout(() => b.textContent = "Copiar el link", 2000); }
   catch (e) { $("#linkPedir").select(); b.textContent = "Tocá Copiar en el teclado"; }
 }
-const estadoPedido = (id, e) => D.guardar("pedidos", id, { estado: e }).catch(fallo);
+const estadoPedido = (id, e) => D.guardar("pedidos", id, { estado: e }).then(() => {
+  const p = PD.find(x => x.id === id);
+  if (p && e === "cancelado" && typeof cliAnular === "function") cliAnular(p);
+}).catch(fallo);
 /* Delivery: el pedido sale con el cadete, él marca cómo le pagaron al entregarlo, y la venta
    entra a la caja recién cuando vuelve y rinde la plata (así el cierre del turno no da faltante). */
 function accionesPedido(p) {
@@ -2909,7 +2912,7 @@ async function publicarMenu() {
 }
 async function encender() {
   const destinos = { menu: x => { if (esCadete()) P = x; }, faltantes: x => FA = x, productos: x => { P = x; programarMenu(); }, sabores: x => { menuExtras(x); avisarSinStock(S, x); S = x; }, ventas: x => { avisarTransferencias(x); olvidarDiasViejos(VL, x); VL = x; V = unir(x, HV); }, gastos: x => { olvidarDiasViejos(GL, x); GL = x; G = unir(x, HG); },
-                     cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; } };
+                     cierres: x => C = x, ajustes: x => { AJ = x; CORTE_HORAS = corteDesde(ajuste("abre", ""), ajuste("cierra", "")); }, fichajes: x => FI = x, viajes: x => VJ = x, pedidos: x => { avisarPedidosNuevos(x); PD = x; if (typeof cliRevisarPedidos === "function") setTimeout(() => cliRevisarPedidos(), 800); } };
   MODS.forEach(m => Object.assign(destinos, m.destinos || {}));
   // Cada uno escucha solo lo que le corresponde ver (las reglas de la nube rechazan el resto).
   escuchas.forEach(f => { try { f(); } catch (e) {} });

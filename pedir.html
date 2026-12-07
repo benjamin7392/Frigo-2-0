@@ -29,7 +29,7 @@ body{margin:0;color:var(--ink);font:500 16px/1.5 Poppins,system-ui,sans-serif;to
 main{max-width:520px;margin:0 auto;
   padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));
   padding-block:16px calc(130px + env(safe-area-inset-bottom,0px))}
-.logo{display:block;height:72px;width:auto;margin:4px auto 20px}
+.logo{display:block;height:62px;width:auto;margin:4px auto 18px}
 h1{font-size:24px;font-weight:600;line-height:1.2;margin:6px 0 8px;text-wrap:balance}
 .ayuda{color:var(--mute);font-size:15px;font-weight:400;margin:0 0 20px}
 .paso{color:var(--mute);font-size:14px;font-weight:400;margin:0}
@@ -163,6 +163,25 @@ a.grande.wa{display:block;text-align:center;text-decoration:none;background:var(
 .puntos.chico{background:none;box-shadow:none;padding:0;margin:4px 0 0}
 .puntos.chico summary small{color:#f99ccf}
 .puntos.chico li{border-color:rgba(255,255,255,.15)}
+/* ---------- Navidad (se prende sola entre las fechas de config.js › navidad) ---------- */
+#nieve{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+body.navidad main,body.navidad .pie{position:relative;z-index:1}
+body.navidad .pie{position:fixed}
+.luces{position:fixed;left:0;right:0;top:0;height:30px;z-index:2;pointer-events:none;display:flex;justify-content:space-around;padding:0 6px;
+  background:linear-gradient(to bottom,rgba(0,0,0,.25),transparent)}
+.luces:before{content:"";position:absolute;left:0;right:0;top:6px;height:12px;border-bottom:2px solid rgba(255,255,255,.35);border-radius:0 0 50% 50%/0 0 100% 100%}
+.luces i{position:relative;top:12px;width:10px;height:14px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:titila 2.4s infinite}
+.luces i:nth-child(3n){background:#f99ccf;box-shadow:0 0 10px #f99ccf;animation-delay:.4s}
+.luces i:nth-child(3n+1){background:#ffffff;box-shadow:0 0 10px #ffffff;animation-delay:1.2s}
+.luces i:nth-child(3n+2){background:#8bd6f2;box-shadow:0 0 10px #8bd6f2;animation-delay:.8s}
+@keyframes titila{0%,100%{opacity:1}50%{opacity:.35}}
+body.navidad main{padding-top:40px}
+.nav-cinta{text-align:center;margin:-8px 0 22px}
+.nav-cinta b{display:block;font-size:22px;line-height:1.15;font-weight:700}
+.nav-cinta b span{color:#f99ccf}
+.nav-cinta small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
+.nav-felices{font-size:15px;color:#f99ccf;font-weight:600;margin:0 0 6px}
+@media (prefers-reduced-motion:reduce){.luces i{animation:none}}
 </style>
 </head>
 <body>
@@ -224,7 +243,8 @@ const unidades = () => carrito.reduce((t, x) => t + x.c, 0);
 const cantDe = id => (carrito.find(x => x.id === id && !x.s.length) || { c: 0 }).c;
 
 function pintar() {
-  const a = $("#app"); let h = `<img class="logo" src="logo.png" alt="Frigo Heladería">`;
+  prenderNavidad();
+  const a = $("#app"); let h = `<img class="logo" src="logo-frigo.png" alt="Frigo Heladería">`;
   let pie = false, txtBtn = "Seguir", puede = false, txtPie = "", totPie = aPagar();
   const nPaso = n => `<p class="paso">Paso ${n} de ${PASOS}</p>`;
 
@@ -232,7 +252,7 @@ function pintar() {
   if (!abierto()) { a.innerHTML = h + pantallaCerrado(); $("#pie").hidden = true; ultimoPaso = "cerrado"; return; }
 
   if (paso === "armar") {
-    h += tarjetaFrigo() + nPaso(1) + `<h1>Armá tu pedido</h1>
+    h += cintaNavidad() + tarjetaFrigo() + nPaso(1) + `<h1>Armá tu pedido</h1>
       <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
     if (descActivo()) h += `<p class="promo"><b>${DESC.pct}% off</b> pidiendo por acá, hasta el ${finDesc()}. Se descuenta solo del total.</p>`;
     if (carrito.length) h += resumenCarrito();
@@ -285,6 +305,7 @@ function pintar() {
     const pts = tarjeta ? +tarjeta.puntos || 0 : 0;
     h += `<div class="enviado">
       <div class="ok-grande" aria-hidden="true">✓</div>
+      ${esNavidad() ? `<p class="nav-felices">¡Felices fiestas!</p>` : ""}
       <h1>¡Pedido enviado!</h1>
       <p class="ayuda">${pedido && pedido.guardado ? "Tu pedido N° " + pedido.numero + " llegó a Frigo." : "Mandá el mensaje en WhatsApp para que te lo preparemos."}</p>
       <div class="pts-card">
@@ -316,7 +337,7 @@ const esIPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigato
 const linkLlegar = q => esIPhone() ? "https://maps.apple.com/?q=" + encodeURIComponent(q) : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
 function pantallaCerrado() {
   const dir = (window.FRIGO && window.FRIGO.direccion) || "";
-  return `<div class="cerrado">
+  return `<div class="cerrado">${cintaNavidad()}
     <h1>Ahora estamos sin delivery</h1>
     <p class="ayuda">Pasá por el local a hacer tu pedido${dir ? ":" : "."}</p>
     ${dir ? `<p class="dir">${esc(dir)}</p>
@@ -546,6 +567,32 @@ function guardarPedido() {
     .catch(e => console.warn("pedido", e));
   setTimeout(() => { paso = "enviado"; pintar(); }, 700);
 }
+/* ---------- Navidad ---------- */
+const NAV = Object.assign({ desde: "2026-12-01", hasta: "2027-01-06" }, (window.FRIGO && window.FRIGO.navidad) || {});
+const esNavidad = () => { const h = HOY(); return h >= NAV.desde && h <= NAV.hasta; };
+function cintaNavidad() {
+  if (!esNavidad()) return "";
+  const nochebuena = HOY() <= "2026-12-24" && HOY() >= "2026-12-01";
+  return `<div class="nav-cinta"><b>En Trancas no nieva.<br><span>Salvo en Frigo.</span></b>
+    <small>${HOY() >= "2026-12-26" ? "¡Feliz año nuevo! Que el 2027 venga con mucho helado." : "¡Felices fiestas! El postre lo ponemos nosotros."}</small></div>`;
+}
+function prenderNavidad() {
+  if (!esNavidad() || document.body.classList.contains("navidad")) return;
+  document.body.classList.add("navidad");
+  const l = document.createElement("div"); l.className = "luces"; l.setAttribute("aria-hidden", "true");
+  l.innerHTML = "<i></i>".repeat(Math.max(10, Math.round(innerWidth / 34))); document.body.appendChild(l);
+  const cv = document.createElement("canvas"); cv.id = "nieve"; cv.setAttribute("aria-hidden", "true"); document.body.prepend(cv);
+  const cx = cv.getContext("2d"), quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, cop = [];
+  const medir = () => { const r = devicePixelRatio || 1; W = cv.width = innerWidth * r; H = cv.height = innerHeight * r;
+    cop = Array.from({ length: Math.round(innerWidth / 8) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: (1 + Math.random() * 2.4) * r, v: (.25 + Math.random() * .8) * r, f: Math.random() * 6, rosa: Math.random() < .1 })); };
+  const cuadro = t => { cx.clearRect(0, 0, W, H);
+    for (const c of cop) { if (!quieto) { c.y += c.v; if (c.y > H + 5) { c.y = -5; c.x = Math.random() * W; } }
+      cx.beginPath(); cx.arc(c.x + Math.sin(t / 1500 + c.f) * 10, c.y, c.r, 0, 7); cx.fillStyle = c.rosa ? "rgba(249,156,207,.75)" : "rgba(255,255,255,.6)"; cx.fill(); }
+    if (!quieto && !document.hidden) requestAnimationFrame(cuadro); };
+  medir(); addEventListener("resize", medir); requestAnimationFrame(cuadro);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !quieto) requestAnimationFrame(cuadro); });
+}
 function otroPedido() { carrito = []; pedido = null; paso = "armar"; pintar(); }
 function linkWhatsApp() { return "https://wa.me/" + whatsapp() + "?text=" + encodeURIComponent(ticket()); }
 
@@ -588,7 +635,7 @@ function avisoCorto(t) {
       pintar();
     });
   } catch (e) {
-    $("#app").innerHTML = `<img class="logo" src="logo.png" alt="Frigo Heladería">
+    $("#app").innerHTML = `<img class="logo" src="logo-frigo.png" alt="Frigo Heladería">
       <h1>No pudimos abrir el menú</h1>
       <p class="ayuda">Puede ser tu internet. Probá de nuevo en un rato, o escribinos y te atendemos por WhatsApp.</p>
       <button class="grande" onclick="location.reload()">Probar de nuevo</button>

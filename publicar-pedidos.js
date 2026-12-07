@@ -8,8 +8,9 @@ for (const k of ["firebase", "whatsapp", "direccion", "descuentoApp", "puntos"])
 fs.writeFileSync(path.join(dest, "config.js"),
   "// Generado desde Frigo-2-0 (publicar-pedidos.js). No editar acá.\nwindow.FRIGO = " + JSON.stringify(solo, null, 2) + ";\n");
 let html = fs.readFileSync(path.join(__dirname, "pedir.html"), "utf8").replace(/<script>\n  \/\/ Los pedidos ahora[\s\S]*?<\/script>\n/, "");
-if (!html.includes('rel="icon"')) html = html.replace("</title>", '</title>\n<link rel="icon" href="logo.png">');
+if (!html.includes('rel="icon"')) html = html.replace("</title>", '</title>\n<link rel="icon" href="logo-frigo.png">');
 fs.writeFileSync(path.join(dest, "index.html"), html);
 fs.copyFileSync(path.join(__dirname, "logo.png"), path.join(dest, "logo.png"));
+fs.copyFileSync(path.join(__dirname, "logo-frigo.png"), path.join(dest, "logo-frigo.png"));
 fs.writeFileSync(path.join(dest, ".nojekyll"), "");
 console.log("Listo:", fs.readdirSync(dest).filter(f => f !== ".git").join(", "));

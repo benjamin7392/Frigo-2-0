@@ -177,6 +177,15 @@ body.navidad .pie{position:fixed}
 @keyframes titila{0%,100%{opacity:1}50%{opacity:.35}}
 body.navidad main{padding-top:40px}
 .nav-cinta{text-align:center;margin:-8px 0 22px}
+.escena{display:block;width:100%;max-width:420px;height:auto;margin:0 auto 6px}
+.escena .estrella{animation:titila 1.8s infinite}
+.escena .brazo{transform-origin:28px 34px;transform-box:view-box;animation:saluda 2.6s ease-in-out infinite}
+.escena .papa .brazo{transform-box:fill-box;transform-origin:0% 100%}
+@keyframes saluda{0%,100%{transform:rotate(0)}50%{transform:rotate(-12deg)}}
+@media (prefers-reduced-motion:reduce){.escena .estrella,.escena .brazo{animation:none}}
+.luces i{border-radius:50%!important;width:12px!important;height:12px!important}
+.luces i:after{content:"";position:absolute;left:3px;top:-4px;width:6px;height:4px;border-radius:1px;background:#c9d6e6}
+body.navidad .grupo:before{content:"❄ ";color:#8bd6f2}
 .nav-cinta b{display:block;font-size:22px;line-height:1.15;font-weight:700}
 .nav-cinta b span{color:#f99ccf}
 .nav-cinta small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
@@ -573,8 +582,46 @@ const esNavidad = () => { const h = HOY(); return h >= NAV.desde && h <= NAV.has
 function cintaNavidad() {
   if (!esNavidad()) return "";
   const nochebuena = HOY() <= "2026-12-24" && HOY() >= "2026-12-01";
-  return `<div class="nav-cinta"><b>En Trancas no nieva.<br><span>Salvo en Frigo.</span></b>
+  return `<div class="nav-cinta">${escenaNavidad()}<b>En Trancas no nieva.<br><span>Salvo en Frigo.</span></b>
     <small>${HOY() >= "2026-12-26" ? "¡Feliz año nuevo! Que el 2027 venga con mucho helado." : "¡Felices fiestas! El postre lo ponemos nosotros."}</small></div>`;
+}
+// Escena dibujada (no es foto de producto): arbolitos, regalos y un Papá Noel versión Frigo, de traje rosa.
+function arbol(x, y, e, col, estrella) {
+  const t = (w, h, yy) => `<polygon points="${x},${yy - h} ${x - w},${yy} ${x + w},${yy}" fill="${col}"/>`;
+  return `<g class="arbol">
+    <rect x="${x - 4 * e}" y="${y}" width="${8 * e}" height="${12 * e}" rx="2" fill="#5a3b2a"/>
+    ${t(30 * e, 30 * e, y)}${t(24 * e, 28 * e, y - 16 * e)}${t(17 * e, 24 * e, y - 30 * e)}
+    <circle cx="${x - 12 * e}" cy="${y - 6 * e}" r="${3 * e}" fill="#f99ccf"/><circle cx="${x + 10 * e}" cy="${y - 20 * e}" r="${3 * e}" fill="#fff"/>
+    <circle cx="${x - 6 * e}" cy="${y - 34 * e}" r="${2.6 * e}" fill="#8bd6f2"/><circle cx="${x + 14 * e}" cy="${y - 2 * e}" r="${2.6 * e}" fill="#fff"/>
+    <polygon class="estrella" points="${[0,1,2,3,4,5,6,7,8,9].map(k => { const r = k % 2 ? 3.2 * e : 8 * e, a = -Math.PI / 2 + k * Math.PI / 5; return (x + r * Math.cos(a)).toFixed(1) + "," + (y - 54 * e + r * Math.sin(a)).toFixed(1); }).join(" ")}" fill="${estrella}"/>
+  </g>`;
+}
+function regalo(x, y, w, col, cinta) {
+  return `<g><rect x="${x}" y="${y}" width="${w}" height="${w * .8}" rx="3" fill="${col}"/>
+    <rect x="${x + w / 2 - 3}" y="${y}" width="6" height="${w * .8}" fill="${cinta}"/><rect x="${x}" y="${y + w * .3}" width="${w}" height="5" fill="${cinta}"/>
+    <path d="M${x + w / 2} ${y} q-10 -12 -14 -2 q6 6 14 2 q10 -12 14 -2 q-6 6 -14 2" fill="none" stroke="${cinta}" stroke-width="3"/></g>`;
+}
+function escenaNavidad() {
+  return `<svg class="escena" viewBox="0 0 360 150" role="img" aria-label="Arbolitos de Navidad, regalos y Papá Noel con un helado">
+    <path d="M6 150 Q4 128 40 124 Q90 112 150 124 T270 120 Q340 118 354 136 Q356 150 340 150Z" fill="#ffffff" opacity=".92"/>
+    ${arbol(34, 124, 1.05, "#1f8f6a", "#ffffff")}${arbol(92, 128, .8, "#2aa57c", "#f99ccf")}${arbol(150, 124, 1.15, "#1f8f6a", "#ffffff")}
+    ${regalo(118, 114, 22, "#f99ccf", "#ffffff")}${regalo(176, 118, 18, "#8bd6f2", "#002e5a")}${regalo(58, 120, 16, "#ffffff", "#f99ccf")}
+    <g class="papa" transform="translate(258 60)">
+      <ellipse cx="0" cy="44" rx="34" ry="30" fill="#f06fae"/>
+      <rect x="-34" y="44" width="68" height="9" fill="#002e5a"/><rect x="-7" y="42" width="14" height="13" rx="2" fill="none" stroke="#fff" stroke-width="3"/>
+      <rect x="-24" y="66" width="16" height="12" rx="4" fill="#002e5a"/><rect x="8" y="66" width="16" height="12" rx="4" fill="#002e5a"/>
+      <circle cx="0" cy="2" r="19" fill="#f6c9a6"/>
+      <path d="M-20 4 q20 40 40 0 q-4 22 -20 24 q-16 -2 -20 -24z" fill="#fff"/>
+      <ellipse cx="0" cy="9" rx="9" ry="4" fill="#fff"/>
+      <circle cx="-7" cy="-2" r="2.2" fill="#002e5a"/><circle cx="7" cy="-2" r="2.2" fill="#002e5a"/><circle cx="0" cy="3" r="3.4" fill="#f4a7a0"/>
+      <path d="M-20 -10 q6 -26 34 -18 q10 4 14 18 z" fill="#f06fae"/><rect x="-22" y="-12" width="44" height="8" rx="4" fill="#fff"/>
+      <circle cx="30" cy="-6" r="6" fill="#fff"/>
+      <g class="brazo"><path d="M28 34 q24 -2 34 -16" stroke="#f06fae" stroke-width="12" stroke-linecap="round" fill="none"/>
+        <circle cx="58" cy="17" r="6" fill="#fff"/>
+        <polygon points="56,10 70,10 63,32" fill="#e0b07a"/><circle cx="63" cy="5" r="8" fill="#f99ccf"/><circle cx="60" cy="-3" r="6" fill="#ffffff"/></g>
+      <path d="M-28 34 q-14 8 -10 22" stroke="#f06fae" stroke-width="12" stroke-linecap="round" fill="none"/>
+    </g>
+  </svg>`;
 }
 function prenderNavidad() {
   if (!esNavidad() || document.body.classList.contains("navidad")) return;

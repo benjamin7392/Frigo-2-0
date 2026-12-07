@@ -704,7 +704,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.17";
+const VERSION = "5.18";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");

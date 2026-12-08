@@ -658,6 +658,7 @@ textarea{min-height:120px;line-height:1.45}
   .grid2.productos{grid-template-columns:repeat(3,minmax(0,1fr))}
   .list:has(>li.stk){grid-template-columns:1fr 1fr 1fr}
 }
+.titular-f{display:block;margin:10px 0 6px;font-weight:600}
 </style>
 </head>
 <body>
@@ -704,7 +705,7 @@ textarea{min-height:120px;line-height:1.45}
    El dinero se guarda en centavos enteros: nunca en decimales.
    ============================================================ */
 
-const VERSION = "5.18";
+const VERSION = "5.19";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const pad = n => String(n).padStart(2, "0");
@@ -994,6 +995,21 @@ let P = [], S = [], V = [], G = [], C = [], AJ = [], FI = [], VJ = [], PD = [], 
 let histError = 0;   // cuándo falló por última vez traer días anteriores (0 = no falló)
 let vista = "hoy", dia = HOY(), linea = "Helados", diaElegido = false;   // diaElegido: alguien eligió otro día a mano
 let ticket = [], pago = "Efectivo", eligiendo = null, elegidos = [];
+// Transferencia: nombre y apellido de quien transfiere (obligatorio), para controlar después en Mercado Pago.
+let titular = "";
+const titularValido = t => String(t || "").trim().split(/\s+/).filter(w => w.length > 1).length >= 2;
+function campoTitular(boton) {
+  if (pago !== "Transferencia") return "";
+  return `<label class="f titular-f" for="titular">Nombre y apellido de quien transfiere</label>
+    <input id="titular" value="${esc(titular)}" placeholder="Como figura en la transferencia" autocomplete="off" maxlength="60"
+      oninput="titular=this.value;const b=document.getElementById('${boton}');if(b)b.dataset.falta=titularValido(titular)?'':'1'">`;
+}
+function faltaTitular() {
+  if (pago !== "Transferencia" || titularValido(titular)) return false;
+  notificar("Escribí nombre y apellido de quien transfiere");
+  const e = document.getElementById("titular"); if (e) e.focus();
+  return true;
+}
 let precioPara = null, gastoCaja = true, guardandoGasto = false, cerrandoDia = false;
 const entregando = new Set();
 let hojaTab = "venta", teclado = "", gastoRubro = "Insumos", gastoTxt = "";
@@ -1452,41 +1468,68 @@ function menu(acciones, etiqueta = "Más acciones") {
 }
 // Cierra los menús abiertos al tocar en otro lado.
 document.addEventListener("click", e => document.querySelectorAll("details.menu[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+// 5.19: Pedidos = control de todo lo que entró por la página. Un toque "Cobrado" registra la venta.
+let pedPeriodo = "hoy", pedCache = {};
+function pedRango() {
+  const h = HOY();
+  return { hoy: [h, h], ayer: [correrDia(h, -1), correrDia(h, -1)], semana: [correrDia(h, -6), h], mes: [h.slice(0, 8) + "01", h] }[pedPeriodo];
+}
+function pedDelPeriodo() {
+  const [d, hh] = pedRango();
+  if (d >= correrDia(HOY(), -VIVO)) return PD.filter(p => p.dia >= d && p.dia <= hh);
+  const k = d + "_" + hh;
+  if (!pedCache[k]) { pedCache[k] = "trayendo"; D.traer("pedidos", d, hh).then(x => { pedCache[k] = x; pintar(); }).catch(() => { delete pedCache[k]; }); }
+  if (pedCache[k] === "trayendo") return null;
+  const m = new Map(pedCache[k].map(p => [p.id, p]));
+  PD.filter(p => p.dia >= d && p.dia <= hh).forEach(p => m.set(p.id, p));   // lo de los últimos días, siempre al día
+  return [...m.values()];
+}
+const ESTADO_PED2 = { nuevo: "Por cobrar", haciendo: "Por cobrar", listo: "Por cobrar", encamino: "En camino", rendir: "Por cobrar", entregado: "Cobrado", cancelado: "Cancelado" };
+function fichaPedido(p) {
+  const v = V.find(x => x.id === "ped_" + p.id), mv = (typeof MV !== "undefined" ? MV : []).find(m => m.id === "p_" + p.id);
+  const abierto = p.estado !== "entregado" && p.estado !== "cancelado";
+  const ubic = p.ubic && /^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(p.ubic) ? ` · <a href="${esc(p.ubic)}" target="_blank" rel="noopener">Ver ubicación</a>` : "";
+  return `<div class="card pedido${p.estado === "nuevo" ? " nuevo" : ""}${p.estado === "cancelado" ? " cancelado" : ""}">
+    <div class="cab-ped">
+      <div class="ls"><b>N° ${esc(p.numero)} · ${esc(p.nombre)}</b>
+        <small>${p.dia !== HOY() ? lindo(p.dia) + " · " : ""}${hora(p.ts)} · cel. ${esc(p.telefono || "—")}</small>
+        <span class="estado ${p.estado === "entregado" ? "confirmado" : p.estado === "cancelado" ? "cancelado" : "espera"}">${ESTADO_PED2[p.estado] || esc(p.estado)}</span></div>
+      <b class="tnum">${$$(v ? v.total : totalPedido(p))}</b>
+      ${abierto ? menu([
+        ["Ya lo cobré en Vender (no cargar de nuevo)", `estadoPedido('${p.id}','entregado')`],
+        ["Cancelar pedido", `seguro('¿Cancelar el pedido de ${esc(p.nombre).replace(/'/g, "")}? Se le restan los puntos.',()=>estadoPedido('${p.id}','cancelado'))`, true],
+      ]) : ""}
+    </div>
+    <p class="det">${esc(textoItems(p))}</p>
+    <p class="det mute">${esc(p.direccion || "")}${ubic}</p>
+    <p class="det mute">${p.pago ? "Paga con " + esc(String(p.pago).toLowerCase()) : ""}${p.titular ? " · transfiere <b>" + esc(p.titular) + "</b>" : ""}${descPedido(p) ? " · " + descPedido(p) + "% off" : ""}${mv ? " · sumó " + mv.pts + " puntos" : ""}</p>
+    ${abierto ? `<button class="btn" ${entregando.has(p.id) ? "disabled" : ""} onclick="entregarPedido('${p.id}','${PAGOS.includes(p.pago) ? p.pago : "Efectivo"}')">Cobrado · registrar ${$$(totalPedido(p))}</button>` : ""}
+  </div>`;
+}
 function vPedidos() {
-  const abiertos = pendientes(), hechos = PD.filter(p => p.dia === dia && p.estado === "entregado");
-  return `<h2>Pedidos</h2>
-  ${abiertos.length ? abiertos.map(p => `
-    <div class="card pedido${p.estado === "nuevo" ? " nuevo" : ""}">
-      <div class="cab-ped">
-        <div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b>
-          <small>${hora(p.ts)} · ${p.entrega === "lleva" ? "para llevar" : "lo pasa a buscar"}</small>
-          ${etiquetaPedido(p.estado)}</div>
-        <b class="tnum">${$$(totalPedido(p))}</b>
-        ${menu([
-          p.estado === "nuevo" && ["Lo preparo", `estadoPedido('${p.id}','haciendo')`],
-          p.estado === "haciendo" && ["Ya está listo", `estadoPedido('${p.id}','listo')`],
-          ["Cancelar pedido", `seguro('¿Cancelar el pedido de ${esc(p.nombre).replace(/'/g, "")}?',()=>estadoPedido('${p.id}','cancelado'))`, true],
-        ])}
-      </div>
-      <p class="det">${esc(textoItems(p))}</p>
-      <p class="det mute">${p.entrega === "lleva" ? "Llevar a " + esc(p.direccion) + " · " : ""}${esc(p.telefono)}${p.ubic && /^https:\/\/maps\.google\.com\/\?q=[-\d.,]+$/.test(p.ubic) ? ` · <a href="${esc(p.ubic)}" target="_blank" rel="noopener">Ver ubicación</a>` : ""}</p>
-      ${p.pago ? `<p class="det mute">Dice que paga con ${esc(String(p.pago).toLowerCase())}${p.titular ? " (transfiere " + esc(p.titular) + ")" : ""}${descPedido(p) ? " · " + descPedido(p) + "% off por la página" : ""}</p>` : ""}
-      ${accionesPedido(p)}
-    </div>`).join("")
-    : `<p class="vacio">No hay pedidos esperando. Cuando entre uno, aparece acá solo.</p>`}
-
-  <h2>Entregados ${dia === HOY() ? "hoy" : "el " + lindo(dia)}</h2>
-  ${hechos.length ? `<ul class="list">${hechos.sort((a, b) => b.ts - a.ts).map(p => `
-    <li><div class="ls"><b>${esc(p.numero)} · ${esc(p.nombre)}</b><small>${hora(p.ts)}${p.pago ? " · " + esc(p.pago) : ""}</small></div>
-    <b class="tnum r">${$$((V.find(v => v.id === "ped_" + p.id) || {}).total ?? totalPedido(p))}</b></li>`).join("")}</ul>` : `<p class="vacio">Todavía ninguno.</p>`}
-
+  const lista = pedDelPeriodo();
+  const por = PD.filter(p => p.estado !== "entregado" && p.estado !== "cancelado" && p.dia >= correrDia(HOY(), -2)).sort((a, b) => a.ts - b.ts);
+  const vale = (lista || []).filter(p => p.estado !== "cancelado");
+  const cobr = vale.filter(p => p.estado === "entregado");
+  const plata = suma(vale.map(p => { const v = V.find(x => x.id === "ped_" + p.id); return { t: v ? v.total : totalPedido(p) }; }), "t");
+  const hechos = (lista || []).filter(p => !por.includes(p)).sort((a, b) => b.ts - a.ts);
+  return `<h2>Pedidos de la página</h2>
+  <p class="hint sin-arriba">Todo lo que entra por la página de pedidos. Tocá <b>Cobrado</b> y la venta queda registrada en la caja (con el descuento hecho).</p>
+  ${por.length ? `<h3 class="tit">Por cobrar (${por.length})</h3>${por.map(fichaPedido).join("")}` : `<p class="vacio">No hay pedidos por cobrar. Cuando entre uno, suena y aparece acá.</p>`}
+  <div class="seg ped-per">${[["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "7 días"], ["mes", "Este mes"]].map(([k, t]) => `<button class="chip${pedPeriodo === k ? " on" : ""}" aria-pressed="${pedPeriodo === k}" onclick="pedPeriodo='${k}';pintar()">${t}</button>`).join("")}</div>
+  ${lista === null ? `<p class="hint">Trayendo pedidos…</p>` : `
+  <div class="ped-kpi"><div><b class="tnum">${vale.length}</b><small>pedidos</small></div><div><b class="tnum">${cobr.length}</b><small>cobrados</small></div><div><b class="tnum">${$$(plata)}</b><small>vendido por la página</small></div></div>
+  ${hechos.length ? hechos.map(fichaPedido).join("") : `<p class="vacio">No hay más pedidos en estas fechas.</p>`}`}
   <details class="mas"><summary>Link para que los clientes pidan</summary>
     <div class="cuerpo">
       <p class="hint">Mandáselo por WhatsApp o pegalo en un cartel con código QR.</p>
       <input readonly id="linkPedir" value="https://frigo-pedidos.github.io" onclick="this.select()">
       <button class="btn ghost" onclick="copiarLink(this)">Copiar el link</button>
     </div>
-  </details>`;
+  </details>
+  <style>.ped-per{margin:var(--s5) 0 var(--s3)}.ped-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin-bottom:var(--s3)}
+  .ped-kpi div{background:var(--surf);border-radius:14px;padding:12px}.ped-kpi b{display:block;font-size:20px}.ped-kpi small{color:var(--mute);font-size:13px}
+  .pedido.cancelado{opacity:.6}.estado.espera{background:var(--acc-bg,rgba(210,60,134,.15));color:var(--acc-t,inherit)}.estado.cancelado{background:var(--surf2);color:var(--mute)}</style>`;
 }
 async function copiarLink(b) {
   try { await navigator.clipboard.writeText($("#linkPedir").value); b.textContent = "Copiado"; setTimeout(() => b.textContent = "Copiar el link", 2000); }
@@ -1571,6 +1614,7 @@ async function entregarPedido(id, formaPago) {
     // El id de la venta sale del pedido: aunque dos celulares lo toquen a la vez, queda una sola.
     await D.guardar("ventas", "ped_" + id, {
       dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, pedido: String(p.numero || ""), turno: fichajeAbiertoDe(quienAtiende()),
+      ...(formaPago === "Transferencia" && p.titular ? { titular: String(p.titular).slice(0, 60) } : {}),
       items: items.map(({ desconocido, ...i }) => i), total, costo: suma(items, "c"),
       ...(lista !== total ? { descuento: lista - total } : {}),
     });
@@ -1990,7 +2034,7 @@ function tarjetaTransferencias() {
     <div class="tit-accion"><b>Transferencias esperando (${t.length})</b></div>
     <p class="hint sin-arriba">Fijate en Mercado Pago y tocá <b>Ya llegó</b> cuando la veas.</p>
     <ul class="list">${t.map(v => `<li><div class="ls"><b class="tnum">${$$(v.total)}</b>
-      <small>${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(nomCorto(v.por)) : ""}</small></div>
+      <small>${v.titular ? "De <b>" + esc(v.titular) + "</b> · " : ""}${v.dia !== HOY() ? lindo(v.dia) + " · " : ""}${hora(v.ts)}${v.por ? " · cobró " + esc(nomCorto(v.por)) : ""}</small></div>
       <button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button></li>`).join("")}</ul></section>`;
 }
 function bloqueTransferencias() {
@@ -1999,7 +2043,7 @@ function bloqueTransferencias() {
   return `<h2>Transferencias</h2>
     <p class="hint sin-arriba">${faltan ? `${faltan} esperando confirmación. Fijate en Mercado Pago y tocá Ya llegó.` : "Todas confirmadas."}</p>
     <ul class="list">${t.map(v => `
-      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${hora(v.ts)}${v.por ? " · " + esc(nomCorto(v.por)) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(nomCorto(v.okPor)) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
+      <li><div class="ls"><b class="tnum">${$$(v.total)}</b><small>${v.titular ? "De <b>" + esc(v.titular) + "</b> · " : ""}${hora(v.ts)}${v.por ? " · " + esc(nomCorto(v.por)) : ""}${v.pedido ? " · pedido " + esc(v.pedido) : ""}${v.ok && v.okPor ? " · confirmó " + esc(nomCorto(v.okPor)) + (v.okTs ? " " + hora(v.okTs) : "") : ""}</small></div>
         ${v.ok ? `<div class="acc-tr"><span class="estado confirmado">Llegó</span>${menu([["Deshacer: todavía no llegó", `verificar('${v.id}',false)`]])}</div>`
           : `<button class="chip" onclick="verificar('${v.id}',true)">Ya llegó</button>`}</li>`).join("")}</ul>`;
 }
@@ -2223,6 +2267,7 @@ function hojaVenta() {
       <div class="visor tnum" id="visor">${$$(t)}</div>${teclas}
       <div class="pie-hoja">
         <div class="seg">${PAGOS.map(p => `<button class="chip${p === pago ? " on" : ""}" aria-pressed="${p === pago}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
+        ${campoTitular("br")}
         <button class="btn" id="br" data-pago onclick="cobrarRapida(pago)" ${t > 0 && !cobrando ? "" : "disabled"}>${t > 0 ? "Cobrar " + $$(t) : "Escribí el total"}</button></div>`;
   }
   if (precioPara) {
@@ -2268,8 +2313,8 @@ function hojaVenta() {
       <div class="pie-hoja">
         <div class="seg">${PAGOS.map(p => `
           <button class="chip${p === pago ? " on" : ""}" aria-pressed="${p === pago}" onclick="pago='${p}';pintarHoja()">${p}</button>`).join("")}</div>
-        ${pago === "Efectivo" ? vuelto(total) : ""}
-        <button class="btn" onclick="cobrar()" ${cobrando ? "disabled" : ""}>Cobrar ${$$(total)}</button>
+        ${pago === "Efectivo" ? vuelto(total) : campoTitular("bCobrar")}
+        <button class="btn" id="bCobrar" onclick="cobrar()" ${cobrando ? "disabled" : ""}>Cobrar ${$$(total)}</button>
       </div>`
       : `<p class="hint">Tocá un producto para armar el ticket.</p>`}`;
 }
@@ -2382,17 +2427,19 @@ function refrescarGasto() {
 
 async function cobrar() {
   if (!ticket.length || cobrando) return;
+  if (faltaTitular()) return;
   cobrando = true;
   const id = D.nuevoId();                       // id propio: dos toques no cobran dos veces
   const venta = {
     dia: HOY(), ts: Date.now(), por: quienAtiende(), pago, turno: fichajeAbiertoDe(quienAtiende()),
     items: ticket.map(t => ({ n: t.n, p: t.p, c: t.c, bal: t.bal || 0, s: t.s })),
     total: suma(ticket, "p"), costo: suma(ticket, "c"),
+    ...(pago === "Transferencia" ? { titular: titular.trim().replace(/\s+/g, " ").slice(0, 60) } : {}),
   };
   try {
     ultimaVenta = { id };
     await D.guardar("ventas", id, venta);
-    ticket = []; pago = "Efectivo"; pagaCon = 0; cerrarHoja(); pintar();
+    ticket = []; pago = "Efectivo"; pagaCon = 0; titular = ""; cerrarHoja(); pintar();
     notificar("Venta de " + $$(venta.total) + " registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
   cobrando = false;
@@ -2402,14 +2449,16 @@ async function cobrar() {
 async function cobrarRapida(formaPago) {
   const t = cent(teclado || "0");
   if (!(t > 0) || cobrando) return;
+  if (faltaTitular()) return;
   cobrando = true;
   const id = D.nuevoId();
   const venta = { dia: HOY(), ts: Date.now(), por: quienAtiende(), pago: formaPago, turno: fichajeAbiertoDe(quienAtiende()), rapida: true,
+    ...(formaPago === "Transferencia" ? { titular: titular.trim().replace(/\s+/g, " ").slice(0, 60) } : {}),
     items: [{ n: "Venta rápida", p: t, c: 0, bal: 0, s: [] }], total: t, costo: 0 };
   try {
     ultimaVenta = { id };
     await D.guardar("ventas", id, venta);
-    teclado = ""; precioPara = null; pago = "Efectivo"; cerrarHoja(); pintar();
+    teclado = ""; precioPara = null; pago = "Efectivo"; titular = ""; cerrarHoja(); pintar();
     notificar("Venta de " + $$(t) + " (" + formaPago.toLowerCase() + ") registrada", "Deshacer", deshacer);
   } catch (e) { fallo(e); }
   cobrando = false;

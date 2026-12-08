@@ -191,6 +191,11 @@ body.navidad .grupo:before{content:"❄ ";color:#8bd6f2}
 .nav-cinta small{display:block;color:var(--mute);font-size:14px;margin-top:4px}
 .nav-felices{font-size:15px;color:#f99ccf;font-weight:600;margin:0 0 6px}
 @media (prefers-reduced-motion:reduce){.luces i{animation:none}}
+.pts-chico{margin:-10px 0 18px;font-size:14px;color:var(--mute)}
+.pts-chico b{color:#f99ccf}
+.pts-chico a{color:var(--ink)}
+.pfrigo{margin-top:26px}
+.pf-num{font-size:34px!important}
 </style>
 </head>
 <body>
@@ -261,17 +266,19 @@ function pintar() {
   if (!abierto()) { a.innerHTML = h + pantallaCerrado(); $("#pie").hidden = true; ultimoPaso = "cerrado"; return; }
 
   if (paso === "armar") {
-    h += cintaNavidad() + tarjetaFrigo() + nPaso(1) + `<h1>Armá tu pedido</h1>
-      <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>`;
+    h += cintaNavidad() + nPaso(1) + `<h1>Armá tu pedido</h1>
+      <p class="ayuda">Sumá todo lo que quieras. Los potes de helado te piden los gustos.</p>` + puntosChico();
     if (descActivo()) h += `<p class="promo"><b>${DESC.pct}% off</b> pidiendo por acá, hasta el ${finDesc()}. Se descuenta solo del total.</p>`;
     if (carrito.length) h += resumenCarrito();
     if (!P.length) h += `<p class="ayuda">Todavía no hay nada cargado. Escribinos y te atendemos.</p>`;
-    const vis = P.filter(p => p.linea !== "Extras");
+    // Lo que no viaja (conos de 1, 2 o 3 bochas) no se ofrece para enviar.
+    const vis = P.filter(p => p.linea !== "Extras" && p.linea !== "Ice Cream" && !/bocha/i.test(p.nombre || ""));
     const grupos = [...GRUPOS.filter(g => vis.some(p => p.linea === g)), ...new Set(vis.map(p => p.linea || "Otros").filter(g => !GRUPOS.includes(g)))];
     grupos.forEach(g => {
       h += `<h2 class="grupo">${esc(g)}</h2>`;
       vis.filter(p => (p.linea || "Otros") === g).forEach(p => { h += filaProducto(p); });
     });
+    h += tarjetaFrigo();
     pie = true; puede = carrito.length > 0;
     txtPie = carrito.length ? unidades() + (unidades() === 1 ? " producto" : " productos") : "Tu pedido";
 
@@ -513,8 +520,8 @@ function tarjetaFrigo() {
   if (!PTS.premios.length) return "";
   if (!tarjeta) {
     const cel = celular(leerLocal("frigoCel"));
-    if (cel && !sinPts) return `<section class="pfrigo"><span class="pf-tit">Puntos Frigo</span><b class="pf-num">…</b><small>Buscando tus puntos</small></section>`;
-    return `<section class="pfrigo">
+    if (cel && !sinPts) return `<section class="pfrigo" id="pf"><span class="pf-tit">Puntos Frigo</span><b class="pf-num">…</b><small>Buscando tus puntos</small></section>`;
+    return `<section class="pfrigo" id="pf">
       <span class="pf-tit">Puntos Frigo</span>
       <p class="pf-txt">${sinPts ? "Con ese número todavía no tenés puntos. ¡Sumás con este pedido!" : "Sumá puntos con cada pedido y canjealos por helado. ¿Ya pediste antes? Mirá tus puntos:"}</p>
       <div class="pf-fila"><input id="ptsCel" type="tel" inputmode="tel" placeholder="Tu celular (ej. 381 4164185)" autocomplete="tel" onkeydown="if(event.key==='Enter')verPuntos()">
@@ -524,7 +531,7 @@ function tarjetaFrigo() {
   }
   const pts = +tarjeta.puntos || 0, prox = PTS.premios.find(p => p[1] > pts), ant = [...PTS.premios].reverse().find(p => p[1] <= pts);
   const m = multiplicador(), avance = prox ? Math.round(pts / prox[1] * 100) : 100;
-  return `<section class="pfrigo con">
+  return `<section class="pfrigo con" id="pf">
     <span class="pf-tit">Hola ${esc(tarjeta.nombre || "")}, tus Puntos Frigo</span>
     <b class="pf-num">${pts.toLocaleString("es-AR")}</b>
     ${m > 1 ? `<span class="pf-x">Si pedís hoy, tus puntos valen ×${String(m).replace(".", ",")}</span>` : ""}
@@ -532,6 +539,13 @@ function tarjetaFrigo() {
     <small>${prox ? "Te faltan " + (prox[1] - pts).toLocaleString("es-AR") + " para " + esc(prox[0]) : "¡Ya podés canjear el premio más grande!"}${ant ? ". Ya podés canjear " + esc(ant[0]) + " en el local" : ""}.</small>
     ${bloquePuntos(true)}
   </section>`;
+}
+// Una línea chica arriba (el pedido primero); la tarjeta completa queda al final de la lista.
+function puntosChico() {
+  if (!PTS.premios.length) return "";
+  if (!tarjeta) return `<p class="pts-chico">Sumá <b>Puntos Frigo</b> con este pedido · <a href="#pf" onclick="document.querySelector('.pfrigo').scrollIntoView({behavior:'smooth'});return false">ver premios</a></p>`;
+  const m = multiplicador();
+  return `<p class="pts-chico">Tenés <b>${(+tarjeta.puntos || 0).toLocaleString("es-AR")} Puntos Frigo</b>${m > 1 ? " · hoy valen ×" + String(m).replace(".", ",") : ""} · <a href="#pf" onclick="document.querySelector('.pfrigo').scrollIntoView({behavior:'smooth'});return false">ver premios</a></p>`;
 }
 function verPuntos() {
   const cel = celular(($("#ptsCel") || {}).value);

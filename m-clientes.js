@@ -125,6 +125,15 @@ async function cliRepasar() {
   catch (e) { cliRepasado = false; }
 }
 
+// Lee un ticket de la página pegado desde WhatsApp y completa celular, nombre, total y fecha.
+function cliLeerTicket(t) {
+  const m = (re) => (String(t).match(re) || [])[1];
+  const cel = m(/Celular:\s*([+\d ()-]{8,})/i), nom = m(/Nombre:\s*(.+)/i), tot = m(/TOTAL:\s*\$\s*([\d.,]+)/i), f = String(t).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (cel) $("#cm-tel").value = cel.trim();
+  if (nom) $("#cm-nom").value = nom.trim();
+  if (tot) $("#cm-monto").value = tot.replace(/\./g, "");
+  if (f) $("#cm-dia").value = f[3] + "-" + f[2] + "-" + f[1];
+}
 // Compra cargada a mano (para los pedidos que llegaron solo por WhatsApp).
 async function cliCargarMano() {
   const tel = cliTel($("#cm-tel").value), nombre = $("#cm-nom").value.trim(), monto = cent($("#cm-monto").value), dia = $("#cm-dia").value || HOY();
@@ -193,6 +202,8 @@ function cliVista() {
     : `<p class="vacio">${CL.length ? "No hay nadie con ese nombre." : "Todavía no hay clientes. Aparecen solos cuando cobrás un pedido de la página que trae celular."}</p>`}
   ${esDueno() ? `<details class="mas"><summary>Cargar una compra a mano</summary><div class="cuerpo">
     <p class="hint">Para los pedidos que llegaron solo por WhatsApp. Suma los puntos como si hubiera pedido por la página.</p>
+    <label class="f" for="cm-ticket">Pegá acá el ticket de WhatsApp (opcional): completa solo los datos</label>
+    <textarea id="cm-ticket" rows="3" placeholder="PEDIDO FRIGO N° …" oninput="cliLeerTicket(this.value)"></textarea>
     <input id="cm-tel" type="tel" inputmode="tel" placeholder="Celular (ej. 381 4164185)">
     <input id="cm-nom" class="espacio-s" placeholder="Nombre">
     <div class="grid2 espacio-s"><input id="cm-monto" type="text" inputmode="decimal" placeholder="Cuánto pagó $"><input id="cm-dia" type="date" max="${HOY()}" value="${HOY()}"></div>
